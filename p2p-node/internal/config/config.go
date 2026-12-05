@@ -29,7 +29,8 @@ const (
 	DefaultGRPCAddr              = "127.0.0.1:9090"
 	DefaultGitBackendAddr        = "127.0.0.1:9091"
 	DefaultGitStreamTimeout      = 30 * time.Second
-	DefaultGitStreamMaxSize      = 16 * 1024 * 1024 // 16 MiB
+	DefaultGitStreamMaxSize      = 256 * 1024 * 1024 // 256 MiB
+	DefaultMaxConnectedPeers     = 50
 )
 
 var (
@@ -58,6 +59,7 @@ type Config struct {
 	GitBackendAddr        string
 	GitStreamTimeout      time.Duration
 	GitStreamMaxSize      int
+	MaxConnectedPeers     int
 }
 
 // Default returns a Config populated with safe local-first defaults.
@@ -79,6 +81,7 @@ func Default() Config {
 		GitBackendAddr:        DefaultGitBackendAddr,
 		GitStreamTimeout:      DefaultGitStreamTimeout,
 		GitStreamMaxSize:      DefaultGitStreamMaxSize,
+		MaxConnectedPeers:     DefaultMaxConnectedPeers,
 	}
 }
 
@@ -180,6 +183,9 @@ func (c Config) Validate() error {
 	}
 	if c.GitStreamMaxSize <= 0 {
 		return fmt.Errorf("%w: git stream max size must be positive", ErrInvalidConfig)
+	}
+	if c.MaxConnectedPeers < 1 {
+		return fmt.Errorf("%w: max connected peers must be at least 1", ErrInvalidConfig)
 	}
 	return nil
 }

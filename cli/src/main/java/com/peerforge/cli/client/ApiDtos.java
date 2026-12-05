@@ -70,4 +70,27 @@ public final class ApiDtos {
             String message
     ) {
     }
+
+    public record AuthCredentialsDto(
+            String username,
+            String password
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record UserProfileDto(
+            String username,
+            String role,
+            OffsetDateTime createdAt
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record AuthTokenDto(
+            String token,
+            String tokenType,
+            String username,
+            long expiresIn
+    ) {
+    }
 }

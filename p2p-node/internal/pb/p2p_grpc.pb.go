@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.5.1
 // - protoc             v5.29.3
-// source: peerforge/p2p/v1/p2p.proto
+// source: p2p.proto
 
 package p2pv1
 
@@ -39,7 +39,7 @@ type P2PNodeServiceClient interface {
 	VerifyPayload(ctx context.Context, in *VerifyPayloadRequest, opts ...grpc.CallOption) (*VerifyPayloadResponse, error)
 	PublishRepositoryAnnouncement(ctx context.Context, in *PublishRepositoryAnnouncementRequest, opts ...grpc.CallOption) (*PublishRepositoryAnnouncementResponse, error)
 	StreamRepositoryAnnouncements(ctx context.Context, in *StreamRepositoryAnnouncementsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[RepositoryAnnouncementEvent], error)
-	FetchGitPack(ctx context.Context, in *FetchGitPackRequest, opts ...grpc.CallOption) (*FetchGitPackResponse, error)
+	FetchGitPack(ctx context.Context, in *FetchGitPackRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[GitPackChunk], error)
 }
 
 type p2PNodeServiceClient struct {
@@ -109,15 +109,24 @@ func (c *p2PNodeServiceClient) StreamRepositoryAnnouncements(ctx context.Context
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type P2PNodeService_StreamRepositoryAnnouncementsClient = grpc.ServerStreamingClient[RepositoryAnnouncementEvent]
 
-func (c *p2PNodeServiceClient) FetchGitPack(ctx context.Context, in *FetchGitPackRequest, opts ...grpc.CallOption) (*FetchGitPackResponse, error) {
+func (c *p2PNodeServiceClient) FetchGitPack(ctx context.Context, in *FetchGitPackRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[GitPackChunk], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(FetchGitPackResponse)
-	err := c.cc.Invoke(ctx, P2PNodeService_FetchGitPack_FullMethodName, in, out, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &P2PNodeService_ServiceDesc.Streams[1], P2PNodeService_FetchGitPack_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	x := &grpc.GenericClientStream[FetchGitPackRequest, GitPackChunk]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
 }
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type P2PNodeService_FetchGitPackClient = grpc.ServerStreamingClient[GitPackChunk]
 
 // P2PNodeServiceServer is the server API for P2PNodeService service.
 // All implementations must embed UnimplementedP2PNodeServiceServer
@@ -131,7 +140,7 @@ type P2PNodeServiceServer interface {
 	VerifyPayload(context.Context, *VerifyPayloadRequest) (*VerifyPayloadResponse, error)
 	PublishRepositoryAnnouncement(context.Context, *PublishRepositoryAnnouncementRequest) (*PublishRepositoryAnnouncementResponse, error)
 	StreamRepositoryAnnouncements(*StreamRepositoryAnnouncementsRequest, grpc.ServerStreamingServer[RepositoryAnnouncementEvent]) error
-	FetchGitPack(context.Context, *FetchGitPackRequest) (*FetchGitPackResponse, error)
+	FetchGitPack(*FetchGitPackRequest, grpc.ServerStreamingServer[GitPackChunk]) error
 	mustEmbedUnimplementedP2PNodeServiceServer()
 }
 
@@ -157,8 +166,8 @@ func (UnimplementedP2PNodeServiceServer) PublishRepositoryAnnouncement(context.C
 func (UnimplementedP2PNodeServiceServer) StreamRepositoryAnnouncements(*StreamRepositoryAnnouncementsRequest, grpc.ServerStreamingServer[RepositoryAnnouncementEvent]) error {
 	return status.Errorf(codes.Unimplemented, "method StreamRepositoryAnnouncements not implemented")
 }
-func (UnimplementedP2PNodeServiceServer) FetchGitPack(context.Context, *FetchGitPackRequest) (*FetchGitPackResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method FetchGitPack not implemented")
+func (UnimplementedP2PNodeServiceServer) FetchGitPack(*FetchGitPackRequest, grpc.ServerStreamingServer[GitPackChunk]) error {
+	return status.Errorf(codes.Unimplemented, "method FetchGitPack not implemented")
 }
 func (UnimplementedP2PNodeServiceServer) mustEmbedUnimplementedP2PNodeServiceServer() {}
 func (UnimplementedP2PNodeServiceServer) testEmbeddedByValue()                        {}
@@ -264,23 +273,16 @@ func _P2PNodeService_StreamRepositoryAnnouncements_Handler(srv interface{}, stre
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type P2PNodeService_StreamRepositoryAnnouncementsServer = grpc.ServerStreamingServer[RepositoryAnnouncementEvent]
 
-func _P2PNodeService_FetchGitPack_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(FetchGitPackRequest)
-	if err := dec(in); err != nil {
-		return nil, err
+func _P2PNodeService_FetchGitPack_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(FetchGitPackRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
 	}
-	if interceptor == nil {
-		return srv.(P2PNodeServiceServer).FetchGitPack(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: P2PNodeService_FetchGitPack_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(P2PNodeServiceServer).FetchGitPack(ctx, req.(*FetchGitPackRequest))
-	}
-	return interceptor(ctx, in, info, handler)
+	return srv.(P2PNodeServiceServer).FetchGitPack(m, &grpc.GenericServerStream[FetchGitPackRequest, GitPackChunk]{ServerStream: stream})
 }
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type P2PNodeService_FetchGitPackServer = grpc.ServerStreamingServer[GitPackChunk]
 
 // P2PNodeService_ServiceDesc is the grpc.ServiceDesc for P2PNodeService service.
 // It's only intended for direct use with grpc.RegisterService,
@@ -305,10 +307,6 @@ var P2PNodeService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "PublishRepositoryAnnouncement",
 			Handler:    _P2PNodeService_PublishRepositoryAnnouncement_Handler,
 		},
-		{
-			MethodName: "FetchGitPack",
-			Handler:    _P2PNodeService_FetchGitPack_Handler,
-		},
 	},
 	Streams: []grpc.StreamDesc{
 		{
@@ -316,8 +314,13 @@ var P2PNodeService_ServiceDesc = grpc.ServiceDesc{
 			Handler:       _P2PNodeService_StreamRepositoryAnnouncements_Handler,
 			ServerStreams: true,
 		},
+		{
+			StreamName:    "FetchGitPack",
+			Handler:       _P2PNodeService_FetchGitPack_Handler,
+			ServerStreams: true,
+		},
 	},
-	Metadata: "peerforge/p2p/v1/p2p.proto",
+	Metadata: "p2p.proto",
 }
 
 const (
@@ -331,7 +334,7 @@ const (
 // GitTransferBackend is exposed by the Java backend strictly on loopback (127.0.0.1)
 // so the Go daemon can delegate incoming /peerforge/git/1.0.0 packfile requests to JGit.
 type GitTransferBackendClient interface {
-	ServeGitPack(ctx context.Context, in *ServeGitPackRequest, opts ...grpc.CallOption) (*ServeGitPackResponse, error)
+	ServeGitPack(ctx context.Context, in *ServeGitPackRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[GitPackChunk], error)
 }
 
 type gitTransferBackendClient struct {
@@ -342,15 +345,24 @@ func NewGitTransferBackendClient(cc grpc.ClientConnInterface) GitTransferBackend
 	return &gitTransferBackendClient{cc}
 }
 
-func (c *gitTransferBackendClient) ServeGitPack(ctx context.Context, in *ServeGitPackRequest, opts ...grpc.CallOption) (*ServeGitPackResponse, error) {
+func (c *gitTransferBackendClient) ServeGitPack(ctx context.Context, in *ServeGitPackRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[GitPackChunk], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ServeGitPackResponse)
-	err := c.cc.Invoke(ctx, GitTransferBackend_ServeGitPack_FullMethodName, in, out, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &GitTransferBackend_ServiceDesc.Streams[0], GitTransferBackend_ServeGitPack_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	x := &grpc.GenericClientStream[ServeGitPackRequest, GitPackChunk]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
 }
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type GitTransferBackend_ServeGitPackClient = grpc.ServerStreamingClient[GitPackChunk]
 
 // GitTransferBackendServer is the server API for GitTransferBackend service.
 // All implementations must embed UnimplementedGitTransferBackendServer
@@ -359,7 +371,7 @@ func (c *gitTransferBackendClient) ServeGitPack(ctx context.Context, in *ServeGi
 // GitTransferBackend is exposed by the Java backend strictly on loopback (127.0.0.1)
 // so the Go daemon can delegate incoming /peerforge/git/1.0.0 packfile requests to JGit.
 type GitTransferBackendServer interface {
-	ServeGitPack(context.Context, *ServeGitPackRequest) (*ServeGitPackResponse, error)
+	ServeGitPack(*ServeGitPackRequest, grpc.ServerStreamingServer[GitPackChunk]) error
 	mustEmbedUnimplementedGitTransferBackendServer()
 }
 
@@ -370,8 +382,8 @@ type GitTransferBackendServer interface {
 // pointer dereference when methods are called.
 type UnimplementedGitTransferBackendServer struct{}
 
-func (UnimplementedGitTransferBackendServer) ServeGitPack(context.Context, *ServeGitPackRequest) (*ServeGitPackResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ServeGitPack not implemented")
+func (UnimplementedGitTransferBackendServer) ServeGitPack(*ServeGitPackRequest, grpc.ServerStreamingServer[GitPackChunk]) error {
+	return status.Errorf(codes.Unimplemented, "method ServeGitPack not implemented")
 }
 func (UnimplementedGitTransferBackendServer) mustEmbedUnimplementedGitTransferBackendServer() {}
 func (UnimplementedGitTransferBackendServer) testEmbeddedByValue()                            {}
@@ -394,23 +406,16 @@ func RegisterGitTransferBackendServer(s grpc.ServiceRegistrar, srv GitTransferBa
 	s.RegisterService(&GitTransferBackend_ServiceDesc, srv)
 }
 
-func _GitTransferBackend_ServeGitPack_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ServeGitPackRequest)
-	if err := dec(in); err != nil {
-		return nil, err
+func _GitTransferBackend_ServeGitPack_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(ServeGitPackRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
 	}
-	if interceptor == nil {
-		return srv.(GitTransferBackendServer).ServeGitPack(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: GitTransferBackend_ServeGitPack_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(GitTransferBackendServer).ServeGitPack(ctx, req.(*ServeGitPackRequest))
-	}
-	return interceptor(ctx, in, info, handler)
+	return srv.(GitTransferBackendServer).ServeGitPack(m, &grpc.GenericServerStream[ServeGitPackRequest, GitPackChunk]{ServerStream: stream})
 }
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type GitTransferBackend_ServeGitPackServer = grpc.ServerStreamingServer[GitPackChunk]
 
 // GitTransferBackend_ServiceDesc is the grpc.ServiceDesc for GitTransferBackend service.
 // It's only intended for direct use with grpc.RegisterService,
@@ -418,12 +423,13 @@ func _GitTransferBackend_ServeGitPack_Handler(srv interface{}, ctx context.Conte
 var GitTransferBackend_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "peerforge.p2p.v1.GitTransferBackend",
 	HandlerType: (*GitTransferBackendServer)(nil),
-	Methods: []grpc.MethodDesc{
+	Methods:     []grpc.MethodDesc{},
+	Streams: []grpc.StreamDesc{
 		{
-			MethodName: "ServeGitPack",
-			Handler:    _GitTransferBackend_ServeGitPack_Handler,
+			StreamName:    "ServeGitPack",
+			Handler:       _GitTransferBackend_ServeGitPack_Handler,
+			ServerStreams: true,
 		},
 	},
-	Streams:  []grpc.StreamDesc{},
-	Metadata: "peerforge/p2p/v1/p2p.proto",
+	Metadata: "p2p.proto",
 }

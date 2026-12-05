@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"sync"
@@ -56,14 +57,10 @@ func Start(
 		return nil, fmt.Errorf("listen gRPC on %q: %w", cfg.GRPCAddr, err)
 	}
 
-	maxMsg := cfg.GitStreamMaxSize
-	if maxMsg <= 0 {
-		maxMsg = config.DefaultGitStreamMaxSize
-	}
-	// Allow headroom for protobuf envelope overhead around packfile bytes.
+	// Each gRPC chunk is bounded by MaxGitChunkFrame + envelope headroom; total pack size is enforced by gitStream.
 	grpcSrv := grpc.NewServer(
-		grpc.MaxRecvMsgSize(maxMsg+64*1024),
-		grpc.MaxSendMsgSize(maxMsg+64*1024),
+		grpc.MaxRecvMsgSize(transport.MaxGitChunkFrame+64*1024),
+		grpc.MaxSendMsgSize(transport.MaxGitChunkFrame+64*1024),
 	)
 
 	s := &Server{
@@ -192,32 +189,39 @@ func (s *Server) StreamRepositoryAnnouncements(_ *pb.StreamRepositoryAnnouncemen
 	}
 }
 
-func (s *Server) FetchGitPack(ctx context.Context, req *pb.FetchGitPackRequest) (*pb.FetchGitPackResponse, error) {
+func (s *Server) FetchGitPack(req *pb.FetchGitPackRequest, stream pb.P2PNodeService_FetchGitPackServer) error {
 	if s.gitStream == nil {
-		return nil, status.Error(codes.FailedPrecondition, "git stream service not initialized")
+		return status.Error(codes.FailedPrecondition, "git stream service not initialized")
 	}
 	targetID, err := peer.Decode(req.GetTargetPeerId())
 	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid target_peer_id: %v", err)
+		return status.Errorf(codes.InvalidArgument, "invalid target_peer_id: %v", err)
 	}
 
-	resp, err := s.gitStream.FetchGitPack(ctx, targetID, transport.GitPackRequest{
-		RID:      req.GetRid(),
-		WantRefs: req.GetWantRefs(),
-		HaveOIDs: req.GetHaveOids(),
-	})
+	err = s.gitStream.FetchGitPackStream(
+		stream.Context(),
+		targetID,
+		transport.GitPackRequest{
+			RID:      req.GetRid(),
+			WantRefs: req.GetWantRefs(),
+			HaveOIDs: req.GetHaveOids(),
+		},
+		func(sigRefJSON []byte) error {
+			return stream.Send(&pb.GitPackChunk{SigrefJson: sigRefJSON})
+		},
+		func(chunk []byte) error {
+			return stream.Send(&pb.GitPackChunk{Data: chunk})
+		},
+	)
 	if err != nil {
-		return nil, status.Errorf(codes.Unavailable, "fetch git pack from %s: %v", targetID, err)
+		return status.Errorf(codes.Unavailable, "fetch git pack from %s: %v", targetID, err)
 	}
-	return &pb.FetchGitPackResponse{
-		Packfile:   resp.Packfile,
-		SigrefJson: resp.SigRefJSON,
-	}, nil
+	return nil
 }
 
-// NewGRPCGitPackProvider returns a GitPackProvider that forwards incoming /peerforge/git/1.0.0
-// requests to Java's local GitTransferBackend gRPC server on loopback.
-func NewGRPCGitPackProvider(backendAddr string, timeout time.Duration, maxSize int) (transport.GitPackProvider, func(), error) {
+// NewGRPCGitPackProvider returns a GitPackStreamProvider that relays incoming /peerforge/git/1.0.0
+// requests to Java's local GitTransferBackend streaming gRPC server on loopback.
+func NewGRPCGitPackProvider(backendAddr string, timeout time.Duration, maxSize int) (transport.GitPackStreamProvider, func(), error) {
 	if strings.TrimSpace(backendAddr) == "" {
 		return nil, func() {}, nil
 	}
@@ -229,8 +233,8 @@ func NewGRPCGitPackProvider(backendAddr string, timeout time.Duration, maxSize i
 		backendAddr,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithDefaultCallOptions(
-			grpc.MaxCallRecvMsgSize(maxSize+64*1024),
-			grpc.MaxCallSendMsgSize(maxSize+64*1024),
+			grpc.MaxCallRecvMsgSize(transport.MaxGitChunkFrame+64*1024),
+			grpc.MaxCallSendMsgSize(transport.MaxGitChunkFrame+64*1024),
 		),
 	)
 	if err != nil {
@@ -238,23 +242,47 @@ func NewGRPCGitPackProvider(backendAddr string, timeout time.Duration, maxSize i
 	}
 
 	client := pb.NewGitTransferBackendClient(conn)
-	provider := func(ctx context.Context, requester peer.ID, req transport.GitPackRequest) (transport.GitPackResponse, error) {
+	provider := func(
+		ctx context.Context,
+		requester peer.ID,
+		req transport.GitPackRequest,
+		sendHeader func(sigRefJSON []byte) error,
+		sendChunk func(chunk []byte) error,
+	) error {
 		callCtx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 
-		resp, err := client.ServeGitPack(callCtx, &pb.ServeGitPackRequest{
+		stream, err := client.ServeGitPack(callCtx, &pb.ServeGitPackRequest{
 			RequesterPeerId: requester.String(),
 			Rid:             req.RID,
 			WantRefs:        req.WantRefs,
 			HaveOids:        req.HaveOIDs,
 		})
 		if err != nil {
-			return transport.GitPackResponse{}, err
+			return err
 		}
-		return transport.GitPackResponse{
-			Packfile:   resp.GetPackfile(),
-			SigRefJSON: resp.GetSigrefJson(),
-		}, nil
+
+		headerSent := false
+		for {
+			chunk, err := stream.Recv()
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if !headerSent {
+				if err := sendHeader(chunk.GetSigrefJson()); err != nil {
+					return err
+				}
+				headerSent = true
+			}
+			if len(chunk.GetData()) > 0 {
+				if err := sendChunk(chunk.GetData()); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	cleanup := func() { _ = conn.Close() }
 	return provider, cleanup, nil

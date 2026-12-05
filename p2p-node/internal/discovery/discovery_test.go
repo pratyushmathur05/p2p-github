@@ -3,6 +3,7 @@ package discovery
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -236,4 +237,90 @@ func TestRendezvousContextCancellationAndTimeout(t *testing.T) {
 	defer tCancel()
 	// With no connected peers, FindPeers either finishes empty or times out cleanly.
 	_, _ = rv.DiscoverPeers(timeoutCtx)
+}
+
+func TestDiscoverAndConnectOnceRespectsMaxConnectedPeersCap(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	bootHost, bootCfg := newTestHost(t, "cap-boot", nil)
+	bootDHT, err := NewDHT(bootHost.Libp2pHost(), bootCfg, nil)
+	if err != nil {
+		t.Fatalf("NewDHT(boot) error = %v", err)
+	}
+	defer func() { _ = bootDHT.Close() }()
+	if err := bootDHT.Bootstrap(ctx); err != nil {
+		t.Fatalf("bootDHT.Bootstrap() error = %v", err)
+	}
+
+	bootInfos, err := ParseBootstrapPeers([]string{bootHost.FullAddrs()[0]})
+	if err != nil {
+		t.Fatalf("ParseBootstrapPeers() error = %v", err)
+	}
+
+	ns := "/peerforge/test/cap"
+	for i := 0; i < 3; i++ {
+		h, cfg := newTestHost(t, fmt.Sprintf("cap-peer-%d", i), func(c *config.Config) {
+			c.BootstrapPeers = []string{bootHost.FullAddrs()[0]}
+			c.DHTMode = "server"
+		})
+		if _, errs := ConnectBootstrapPeers(ctx, h.Libp2pHost(), bootInfos, 2*time.Second); len(errs) != 0 {
+			t.Fatalf("peer %d ConnectBootstrapPeers errs = %v", i, errs)
+		}
+		d, err := NewDHT(h.Libp2pHost(), cfg, bootInfos)
+		if err != nil {
+			t.Fatalf("peer %d NewDHT error = %v", i, err)
+		}
+		defer func() { _ = d.Close() }()
+		if err := d.Bootstrap(ctx); err != nil {
+			t.Fatalf("peer %d Bootstrap error = %v", i, err)
+		}
+		rd, err := NewRendezvousService(d.DHT(), h.Libp2pHost(), ns, 200*time.Millisecond, 3*time.Second)
+		if err != nil {
+			t.Fatalf("peer %d NewRendezvousService error = %v", i, err)
+		}
+		defer func() { _ = rd.Close() }()
+		var advErr error
+		for attempt := 0; attempt < 40; attempt++ {
+			if _, advErr = rd.AdvertiseOnce(ctx); advErr == nil {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if advErr != nil {
+			t.Fatalf("peer %d AdvertiseOnce error = %v", i, advErr)
+		}
+	}
+
+	clientHost, clientCfg := newTestHost(t, "cap-client", func(c *config.Config) {
+		c.BootstrapPeers = []string{bootHost.FullAddrs()[0]}
+		c.DHTMode = "client"
+	})
+	if _, errs := ConnectBootstrapPeers(ctx, clientHost.Libp2pHost(), bootInfos, 2*time.Second); len(errs) != 0 {
+		t.Fatalf("client ConnectBootstrapPeers errs = %v", errs)
+	}
+	clientDHT, err := NewDHT(clientHost.Libp2pHost(), clientCfg, bootInfos)
+	if err != nil {
+		t.Fatalf("client NewDHT error = %v", err)
+	}
+	defer func() { _ = clientDHT.Close() }()
+	if err := clientDHT.Bootstrap(ctx); err != nil {
+		t.Fatalf("client Bootstrap error = %v", err)
+	}
+
+	const maxPeers = 2 // 1 bootstrap peer + at most 1 newly dialed peer
+	clientRD, err := NewRendezvousService(clientDHT.DHT(), clientHost.Libp2pHost(), ns, 200*time.Millisecond, 3*time.Second)
+	if err != nil {
+		t.Fatalf("client NewRendezvousService error = %v", err)
+	}
+	defer func() { _ = clientRD.Close() }()
+	clientRD.SetMaxConnectedPeers(maxPeers)
+
+	if _, err := clientRD.DiscoverAndConnectOnce(ctx, 2*time.Second); err != nil {
+		t.Fatalf("DiscoverAndConnectOnce() error = %v", err)
+	}
+
+	if got := len(clientHost.Libp2pHost().Network().Peers()); got > maxPeers {
+		t.Fatalf("connected peers = %d, exceeded MaxConnectedPeers=%d", got, maxPeers)
+	}
 }

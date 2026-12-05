@@ -40,6 +40,8 @@ func main() {
 	connectFlag := flag.String("connect", "", "optional target peer multiaddress (/ip4/.../tcp/.../p2p/<peerID>) to ping and exit")
 	dialTimeoutFlag := flag.Duration("dial-timeout", defaults.DialTimeout, "peer connection dial timeout")
 	streamTimeoutFlag := flag.Duration("stream-timeout", defaults.StreamTimeout, "ping/pong stream timeout")
+	maxGitPackSizeFlag := flag.Int("max-git-pack-size", defaults.GitStreamMaxSize, "maximum total Git packfile size in bytes")
+	maxPeersFlag := flag.Int("max-peers", defaults.MaxConnectedPeers, "maximum number of connected libp2p peers")
 	flag.Parse()
 
 	cfg := defaults
@@ -58,6 +60,8 @@ func main() {
 	cfg.ShutdownTimeout = *shutdownTimeoutFlag
 	cfg.DialTimeout = *dialTimeoutFlag
 	cfg.StreamTimeout = *streamTimeoutFlag
+	cfg.GitStreamMaxSize = *maxGitPackSizeFlag
+	cfg.MaxConnectedPeers = *maxPeersFlag
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -180,6 +184,7 @@ func run(ctx context.Context, opts cliOptions, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("initialize rendezvous discovery: %w", err)
 	}
+	rendezvousSvc.SetMaxConnectedPeers(opts.cfg.MaxConnectedPeers)
 	defer func() {
 		_ = rendezvousSvc.Close()
 	}()

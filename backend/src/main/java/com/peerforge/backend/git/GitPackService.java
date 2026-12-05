@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Collection;
@@ -33,6 +35,12 @@ public class GitPackService {
     }
 
     public byte[] exportPack(String rid, List<String> wantRefs, List<String> haveOids) {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        exportPackToStream(rid, wantRefs, haveOids, baos);
+        return baos.toByteArray();
+    }
+
+    public void exportPackToStream(String rid, List<String> wantRefs, List<String> haveOids, OutputStream out) {
         if (!gitStorageService.repositoryExists(rid)) {
             throw new ResourceNotFoundException("Repository not found: " + rid);
         }
@@ -42,15 +50,13 @@ public class GitPackService {
              PackWriter pw = new PackWriter(repo)) {
             Set<ObjectId> wants = resolveWantObjectIds(repo, wantRefs);
             if (wants.isEmpty()) {
-                return new byte[0];
+                return;
             }
             Set<ObjectId> haves = parseHaveObjectIds(haveOids);
 
             pw.setDeltaBaseAsOffset(true);
             pw.preparePack(NullProgressMonitor.INSTANCE, wants, haves);
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            pw.writePack(NullProgressMonitor.INSTANCE, NullProgressMonitor.INSTANCE, baos);
-            return baos.toByteArray();
+            pw.writePack(NullProgressMonitor.INSTANCE, NullProgressMonitor.INSTANCE, out);
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to export Git packfile for RID: " + rid, e);
         }
@@ -60,6 +66,17 @@ public class GitPackService {
         if (packBytes == null || packBytes.length == 0) {
             throw new InvalidRequestException("Packfile bytes must not be empty");
         }
+        try (ByteArrayInputStream in = new ByteArrayInputStream(packBytes)) {
+            importPack(rid, in);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to close packfile buffer", e);
+        }
+    }
+
+    public void importPack(String rid, InputStream packStream) {
+        if (packStream == null) {
+            throw new InvalidRequestException("Packfile stream must not be null");
+        }
         if (!gitStorageService.repositoryExists(rid)) {
             throw new ResourceNotFoundException("Repository not found: " + rid);
         }
@@ -67,7 +84,7 @@ public class GitPackService {
 
         try (Repository repo = openBareRepository(repoPath);
              ObjectInserter inserter = repo.newObjectInserter()) {
-            PackParser parser = inserter.newPackParser(new ByteArrayInputStream(packBytes));
+            PackParser parser = inserter.newPackParser(packStream);
             parser.setAllowThin(true);
             parser.parse(NullProgressMonitor.INSTANCE);
             inserter.flush();

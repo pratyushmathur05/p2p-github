@@ -12,7 +12,12 @@ import com.peerforge.backend.repositories.sigref.SigRefService;
 import com.peerforge.backend.repositories.sigref.SignedRefInventory;
 import org.springframework.stereotype.Service;
 
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -130,28 +135,33 @@ public class ReplicationService {
                 .distinct()
                 .toList();
 
-        P2PClient.FetchedPack fetched = p2pClient.fetchGitPack(remotePeerId, rid, List.of(), haveOids);
-        SignedRefInventory remoteInv = sigRefService.deserialize(fetched.sigrefJson());
+        try (P2PClient.FetchedPackFile fetched = p2pClient.fetchGitPackStream(remotePeerId, rid, List.of(), haveOids)) {
+            SignedRefInventory remoteInv = sigRefService.deserialize(fetched.sigrefJson());
 
-        Optional<SignedRefInventory> previousInv = sigRefService.loadFromRepo(rid, remotePeerId);
-        sigRefService.verify(remoteInv, rid, remotePeerId, previousInv);
+            Optional<SignedRefInventory> previousInv = sigRefService.loadFromRepo(rid, remotePeerId);
+            sigRefService.verify(remoteInv, rid, remotePeerId, previousInv);
 
-        if (fetched.packfile() != null && fetched.packfile().length > 0) {
-            gitPackService.importPack(rid, fetched.packfile());
+            if (fetched.packfile() != null && Files.exists(fetched.packfile()) && Files.size(fetched.packfile()) > 0) {
+                try (InputStream in = new BufferedInputStream(Files.newInputStream(fetched.packfile()))) {
+                    gitPackService.importPack(rid, in);
+                }
+            }
+
+            gitPackService.verifyObjectsExist(rid, remoteInv.refs().values());
+
+            for (Map.Entry<String, String> entry : remoteInv.refs().entrySet()) {
+                gitStorageService.updateNamespacedRef(rid, remotePeerId, entry.getKey(), entry.getValue());
+            }
+
+            sigRefService.storeInRepo(rid, remoteInv);
+            String refsDigest = sigRefService.computeRefsDigest(remoteInv);
+            String sigRefJson = new String(sigRefService.serialize(remoteInv), StandardCharsets.UTF_8);
+            upsertPeerRecord(rid, remotePeerId, refsDigest, sigRefJson);
+
+            return remoteInv.refs().size();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read streamed packfile for RID: " + rid, e);
         }
-
-        gitPackService.verifyObjectsExist(rid, remoteInv.refs().values());
-
-        for (Map.Entry<String, String> entry : remoteInv.refs().entrySet()) {
-            gitStorageService.updateNamespacedRef(rid, remotePeerId, entry.getKey(), entry.getValue());
-        }
-
-        sigRefService.storeInRepo(rid, remoteInv);
-        String refsDigest = sigRefService.computeRefsDigest(remoteInv);
-        String sigRefJson = new String(sigRefService.serialize(remoteInv), StandardCharsets.UTF_8);
-        upsertPeerRecord(rid, remotePeerId, refsDigest, sigRefJson);
-
-        return remoteInv.refs().size();
     }
 
     private synchronized void ensureLocalRepository(String rid, String remotePeerId) {

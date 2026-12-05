@@ -24,6 +24,9 @@ public class RepositoryEntity {
     @Column(name = "creator_peer_id", length = 128, nullable = false, updatable = false)
     private String creatorPeerId;
 
+    @Column(name = "owner_username", length = 64)
+    private String ownerUsername;
+
     @Column(name = "identity_document_json", columnDefinition = "TEXT", nullable = false, updatable = false)
     private String identityDocumentJson;
 
@@ -45,10 +48,24 @@ public class RepositoryEntity {
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt
     ) {
+        this(rid, name, description, creatorPeerId, null, identityDocumentJson, createdAt, updatedAt);
+    }
+
+    public RepositoryEntity(
+            String rid,
+            String name,
+            String description,
+            String creatorPeerId,
+            String ownerUsername,
+            String identityDocumentJson,
+            OffsetDateTime createdAt,
+            OffsetDateTime updatedAt
+    ) {
         this.rid = rid;
         this.name = name;
         this.description = description;
         this.creatorPeerId = creatorPeerId;
+        this.ownerUsername = ownerUsername;
         this.identityDocumentJson = identityDocumentJson;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -68,6 +85,10 @@ public class RepositoryEntity {
 
     public String getCreatorPeerId() {
         return creatorPeerId;
+    }
+
+    public String getOwnerUsername() {
+        return ownerUsername;
     }
 
     public String getIdentityDocumentJson() {

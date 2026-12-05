@@ -32,6 +32,7 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -74,11 +75,11 @@ class GitBrowseIntegrationTest {
         RepositoryResponse repo = repositoryService.createRepository(
                 new CreateRepositoryRequest("empty-repo", "Empty", PEER_A, "0123456789abcdef0123456789abcdef"));
 
-        mockMvc.perform(get("/api/v1/repositories/" + repo.rid() + "/commits"))
+        mockMvc.perform(get("/api/v1/repositories/" + repo.rid() + "/commits").with(user("alice")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
 
-        mockMvc.perform(get("/api/v1/repositories/" + repo.rid() + "/tree"))
+        mockMvc.perform(get("/api/v1/repositories/" + repo.rid() + "/tree").with(user("alice")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
     }
@@ -161,6 +162,7 @@ class GitBrowseIntegrationTest {
 
         // 1. Commits list, order, and limit/offset
         mockMvc.perform(get("/api/v1/repositories/" + rid + "/commits")
+                        .with(user("alice"))
                         .param("peerId", PEER_A)
                         .param("limit", "1")
                         .param("offset", "0"))
@@ -172,6 +174,7 @@ class GitBrowseIntegrationTest {
                 .andExpect(jsonPath("$[0].parentOids[0]").value(commit1Hex));
 
         mockMvc.perform(get("/api/v1/repositories/" + rid + "/commits")
+                        .with(user("alice"))
                         .param("peerId", PEER_A)
                         .param("limit", "1")
                         .param("offset", "1"))
@@ -179,7 +182,7 @@ class GitBrowseIntegrationTest {
                 .andExpect(jsonPath("$[0].oid").value(commit1Hex));
 
         // 2. Root tree (directories sorted first) and subdirectory tree
-        mockMvc.perform(get("/api/v1/repositories/" + rid + "/tree").param("peerId", PEER_A))
+        mockMvc.perform(get("/api/v1/repositories/" + rid + "/tree").with(user("alice")).param("peerId", PEER_A))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[0].name").value("assets"))
@@ -190,6 +193,7 @@ class GitBrowseIntegrationTest {
                 .andExpect(jsonPath("$[2].type").value("BLOB"));
 
         mockMvc.perform(get("/api/v1/repositories/" + rid + "/tree")
+                        .with(user("alice"))
                         .param("peerId", PEER_A)
                         .param("path", "src"))
                 .andExpect(status().isOk())
@@ -197,13 +201,14 @@ class GitBrowseIntegrationTest {
                 .andExpect(jsonPath("$[0].type").value("BLOB"));
 
         // Path traversal and missing path
-        mockMvc.perform(get("/api/v1/repositories/" + rid + "/tree").param("path", "../etc"))
+        mockMvc.perform(get("/api/v1/repositories/" + rid + "/tree").with(user("alice")).param("path", "../etc"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/v1/repositories/" + rid + "/tree").param("path", "missing-dir"))
+        mockMvc.perform(get("/api/v1/repositories/" + rid + "/tree").with(user("alice")).param("path", "missing-dir"))
                 .andExpect(status().isNotFound());
 
         // 3. Text blob, binary blob, and missing file
         mockMvc.perform(get("/api/v1/repositories/" + rid + "/blob")
+                        .with(user("alice"))
                         .param("peerId", PEER_A)
                         .param("path", "src/App.java"))
                 .andExpect(status().isOk())
@@ -212,6 +217,7 @@ class GitBrowseIntegrationTest {
                 .andExpect(jsonPath("$.content").value("class App {}\n"));
 
         mockMvc.perform(get("/api/v1/repositories/" + rid + "/blob")
+                        .with(user("alice"))
                         .param("peerId", PEER_A)
                         .param("path", "assets/logo.bin"))
                 .andExpect(status().isOk())
@@ -219,19 +225,21 @@ class GitBrowseIntegrationTest {
                 .andExpect(jsonPath("$.content").value(nullValue()));
 
         mockMvc.perform(get("/api/v1/repositories/" + rid + "/blob")
+                        .with(user("alice"))
                         .param("peerId", PEER_A)
                         .param("path", "does-not-exist.txt"))
                 .andExpect(status().isNotFound());
 
         // 4. Specific peerId namespace (Peer B)
         mockMvc.perform(get("/api/v1/repositories/" + rid + "/blob")
+                        .with(user("alice"))
                         .param("peerId", PEER_B)
                         .param("path", "BOB.txt"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value("from bob\n"));
 
         // 5. Peers list (includes DB-tracked PEER_A and disk-only PEER_B)
-        mockMvc.perform(get("/api/v1/repositories/" + rid + "/peers"))
+        mockMvc.perform(get("/api/v1/repositories/" + rid + "/peers").with(user("alice")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].peerId").value(PEER_A))

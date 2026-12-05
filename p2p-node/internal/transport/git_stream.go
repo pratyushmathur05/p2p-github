@@ -16,10 +16,13 @@ import (
 )
 
 const (
-	// GitStreamProtocolID is the libp2p stream protocol used to relay Git packfiles and sigrefs.
+	// GitStreamProtocolID is the libp2p stream protocol used to relay chunked Git packfiles and sigrefs.
 	GitStreamProtocolID protocol.ID = "/peerforge/git/1.0.0"
 
-	maxGitRequestSize = 64 * 1024 // 64 KiB cap on incoming request metadata
+	maxGitRequestSize   = 64 * 1024   // 64 KiB cap on incoming request metadata
+	maxGitHeaderSize    = 1024 * 1024 // 1 MiB cap on sigref/error header frame
+	MaxGitChunkFrame    = 1024 * 1024 // 1 MiB hard cap per packfile chunk frame
+	DefaultGitChunkSize = 512 * 1024  // 512 KiB default outbound chunk size
 )
 
 var (
@@ -35,27 +38,31 @@ type GitPackRequest struct {
 	HaveOIDs []string `json:"have_oids,omitempty"`
 }
 
-// GitPackResponse is returned over /peerforge/git/1.0.0 by the serving peer.
-type GitPackResponse struct {
-	Packfile   []byte `json:"packfile,omitempty"`
+// GitPackHeader is sent as the initial metadata frame before raw packfile chunks.
+type GitPackHeader struct {
 	SigRefJSON []byte `json:"sigref_json,omitempty"`
 	Error      string `json:"error,omitempty"`
 }
 
-// GitPackProvider supplies packfile + sigref bytes for an incoming /peerforge/git/1.0.0 request.
-// In production, Go delegates this to Java's local GitTransferBackend gRPC service.
-type GitPackProvider func(ctx context.Context, requester peer.ID, req GitPackRequest) (GitPackResponse, error)
+// GitPackStreamProvider streams sigref metadata and packfile chunks for an incoming /peerforge/git/1.0.0 request.
+type GitPackStreamProvider func(
+	ctx context.Context,
+	requester peer.ID,
+	req GitPackRequest,
+	sendHeader func(sigRefJSON []byte) error,
+	sendChunk func(chunk []byte) error,
+) error
 
-// GitStreamService relays raw Git packfile + sigref payloads over /peerforge/git/1.0.0 without parsing Git objects.
+// GitStreamService relays chunked Git packfile + sigref payloads over /peerforge/git/1.0.0 without buffering full packfiles.
 type GitStreamService struct {
 	h        host.Host
 	timeout  time.Duration
 	maxSize  int
-	provider GitPackProvider
+	provider GitPackStreamProvider
 }
 
-// NewGitStreamService creates and registers a /peerforge/git/1.0.0 stream relay on h.
-func NewGitStreamService(h host.Host, timeout time.Duration, maxSize int, provider GitPackProvider) *GitStreamService {
+// NewGitStreamService creates and registers a chunked /peerforge/git/1.0.0 stream relay on h.
+func NewGitStreamService(h host.Host, timeout time.Duration, maxSize int, provider GitPackStreamProvider) *GitStreamService {
 	svc := &GitStreamService{
 		h:        h,
 		timeout:  timeout,
@@ -66,13 +73,19 @@ func NewGitStreamService(h host.Host, timeout time.Duration, maxSize int, provid
 	return svc
 }
 
-// FetchGitPack opens a /peerforge/git/1.0.0 stream to target, sends req, and reads the packfile + sigref response.
-func (g *GitStreamService) FetchGitPack(ctx context.Context, target peer.ID, req GitPackRequest) (GitPackResponse, error) {
+// FetchGitPackStream opens a /peerforge/git/1.0.0 stream to target, sends req, and streams sigref + packfile chunks.
+func (g *GitStreamService) FetchGitPackStream(
+	ctx context.Context,
+	target peer.ID,
+	req GitPackRequest,
+	onHeader func(sigRefJSON []byte) error,
+	onChunk func(chunk []byte) error,
+) error {
 	if target == "" {
-		return GitPackResponse{}, errors.New("target peer ID is empty")
+		return errors.New("target peer ID is empty")
 	}
 	if req.RID == "" {
-		return GitPackResponse{}, errors.New("repository RID is empty")
+		return errors.New("repository RID is empty")
 	}
 
 	streamCtx := ctx
@@ -84,38 +97,84 @@ func (g *GitStreamService) FetchGitPack(ctx context.Context, target peer.ID, req
 
 	s, err := g.h.NewStream(streamCtx, target, GitStreamProtocolID)
 	if err != nil {
-		return GitPackResponse{}, fmt.Errorf("open git stream to %s: %w", target, err)
+		return fmt.Errorf("open git stream to %s: %w", target, err)
 	}
 	defer func() { _ = s.Close() }()
 
-	_ = s.SetDeadline(time.Now().Add(g.timeout))
+	if g.timeout > 0 {
+		_ = s.SetDeadline(time.Now().Add(g.timeout))
+	}
 
 	if err := writeLenPrefixedJSON(s, req, maxGitRequestSize); err != nil {
 		_ = s.Reset()
-		return GitPackResponse{}, fmt.Errorf("write git pack request: %w", err)
+		return fmt.Errorf("write git pack request: %w", err)
 	}
 	if err := s.CloseWrite(); err != nil {
 		_ = s.Reset()
-		return GitPackResponse{}, fmt.Errorf("close git request write side: %w", err)
+		return fmt.Errorf("close git request write side: %w", err)
 	}
 
-	var resp GitPackResponse
-	if err := readLenPrefixedJSON(s, &resp, g.maxSize); err != nil {
+	var hdr GitPackHeader
+	if err := readLenPrefixedJSON(s, &hdr, maxGitHeaderSize); err != nil {
 		_ = s.Reset()
-		return GitPackResponse{}, fmt.Errorf("read git pack response: %w", err)
+		return fmt.Errorf("read git pack header: %w", err)
 	}
-	if resp.Error != "" {
-		return GitPackResponse{}, fmt.Errorf("%w: %s", ErrGitRemoteFailure, resp.Error)
+	if hdr.Error != "" {
+		return fmt.Errorf("%w: %s", ErrGitRemoteFailure, hdr.Error)
 	}
-	return resp, nil
+	if onHeader != nil {
+		if err := onHeader(hdr.SigRefJSON); err != nil {
+			_ = s.Reset()
+			return err
+		}
+	}
+
+	var totalBytes int64
+	chunkBuf := make([]byte, MaxGitChunkFrame)
+	var lenBuf [4]byte
+
+	for {
+		if g.timeout > 0 {
+			_ = s.SetReadDeadline(time.Now().Add(g.timeout))
+		}
+		if _, err := io.ReadFull(s, lenBuf[:]); err != nil {
+			_ = s.Reset()
+			return fmt.Errorf("read git pack chunk length: %w", err)
+		}
+		n := binary.BigEndian.Uint32(lenBuf[:])
+		if n == 0 {
+			return nil
+		}
+		if n > MaxGitChunkFrame {
+			_ = s.Reset()
+			return fmt.Errorf("%w: chunk size %d exceeds frame cap %d", ErrGitStreamTooBig, n, MaxGitChunkFrame)
+		}
+		totalBytes += int64(n)
+		if g.maxSize > 0 && totalBytes > int64(g.maxSize) {
+			_ = s.Reset()
+			return fmt.Errorf("%w: total size %d > %d", ErrGitStreamTooBig, totalBytes, g.maxSize)
+		}
+		if _, err := io.ReadFull(s, chunkBuf[:n]); err != nil {
+			_ = s.Reset()
+			return fmt.Errorf("read git pack chunk data: %w", err)
+		}
+		if onChunk != nil {
+			if err := onChunk(chunkBuf[:n]); err != nil {
+				_ = s.Reset()
+				return err
+			}
+		}
+	}
 }
 
 func (g *GitStreamService) handleStream(s network.Stream) {
 	defer func() { _ = s.Close() }()
 
-	if err := s.SetDeadline(time.Now().Add(g.timeout)); err != nil {
-		_ = s.Reset()
-		return
+	if g.timeout > 0 {
+		if err := s.SetDeadline(time.Now().Add(g.timeout)); err != nil {
+			_ = s.Reset()
+			return
+		}
 	}
 
 	var req GitPackRequest
@@ -125,7 +184,7 @@ func (g *GitStreamService) handleStream(s network.Stream) {
 	}
 
 	if g.provider == nil {
-		_ = writeLenPrefixedJSON(s, GitPackResponse{Error: ErrNoGitBackend.Error()}, g.maxSize)
+		_ = writeLenPrefixedJSON(s, GitPackHeader{Error: ErrNoGitBackend.Error()}, maxGitHeaderSize)
 		_ = s.CloseWrite()
 		return
 	}
@@ -133,47 +192,108 @@ func (g *GitStreamService) handleStream(s network.Stream) {
 	ctx, cancel := context.WithTimeout(context.Background(), g.timeout)
 	defer cancel()
 
-	resp, err := g.provider(ctx, s.Conn().RemotePeer(), req)
-	if err != nil {
-		_ = writeLenPrefixedJSON(s, GitPackResponse{Error: err.Error()}, g.maxSize)
-		_ = s.CloseWrite()
+	headerSent := false
+	var totalSent int64
+
+	sendHeader := func(sigRefJSON []byte) error {
+		if headerSent {
+			return nil
+		}
+		if g.timeout > 0 {
+			_ = s.SetWriteDeadline(time.Now().Add(g.timeout))
+		}
+		if err := writeLenPrefixedJSON(s, GitPackHeader{SigRefJSON: sigRefJSON}, maxGitHeaderSize); err != nil {
+			return err
+		}
+		headerSent = true
+		return nil
+	}
+
+	sendChunk := func(chunk []byte) error {
+		if !headerSent {
+			if err := sendHeader(nil); err != nil {
+				return err
+			}
+		}
+		for offset := 0; offset < len(chunk); {
+			end := offset + DefaultGitChunkSize
+			if end > len(chunk) {
+				end = len(chunk)
+			}
+			slice := chunk[offset:end]
+			totalSent += int64(len(slice))
+			if g.maxSize > 0 && totalSent > int64(g.maxSize) {
+				return fmt.Errorf("%w: total size %d > %d", ErrGitStreamTooBig, totalSent, g.maxSize)
+			}
+			if g.timeout > 0 {
+				_ = s.SetWriteDeadline(time.Now().Add(g.timeout))
+			}
+			if err := writeRawFrame(s, slice); err != nil {
+				return err
+			}
+			offset = end
+		}
+		return nil
+	}
+
+	if err := g.provider(ctx, s.Conn().RemotePeer(), req, sendHeader, sendChunk); err != nil {
+		if !headerSent {
+			_ = writeLenPrefixedJSON(s, GitPackHeader{Error: err.Error()}, maxGitHeaderSize)
+			_ = s.CloseWrite()
+			return
+		}
+		_ = s.Reset()
 		return
 	}
 
-	if err := writeLenPrefixedJSON(s, resp, g.maxSize); err != nil {
+	if !headerSent {
+		if err := sendHeader(nil); err != nil {
+			_ = s.Reset()
+			return
+		}
+	}
+	if g.timeout > 0 {
+		_ = s.SetWriteDeadline(time.Now().Add(g.timeout))
+	}
+	var eof [4]byte
+	if _, err := s.Write(eof[:]); err != nil {
 		_ = s.Reset()
 		return
 	}
 	_ = s.CloseWrite()
 }
 
-func writeLenPrefixedJSON(w io.Writer, v any, maxSize int) error {
-	data, err := json.Marshal(v)
-	if err != nil {
+func writeRawFrame(w io.Writer, data []byte) error {
+	var lenBuf [4]byte
+	binary.BigEndian.PutUint32(lenBuf[:], uint32(len(data)))
+	if _, err := w.Write(lenBuf[:]); err != nil {
 		return err
 	}
-	if len(data) == 0 || len(data) > maxSize {
-		return fmt.Errorf("%w: %d bytes (max %d)", ErrGitStreamTooBig, len(data), maxSize)
-	}
-	var hdr [4]byte
-	binary.BigEndian.PutUint32(hdr[:], uint32(len(data)))
-	if _, err := w.Write(hdr[:]); err != nil {
-		return err
-	}
-	_, err = w.Write(data)
+	_, err := w.Write(data)
 	return err
 }
 
-func readLenPrefixedJSON(r io.Reader, dst any, maxSize int) error {
-	var hdr [4]byte
-	if _, err := io.ReadFull(r, hdr[:]); err != nil {
+func writeLenPrefixedJSON(w io.Writer, v any, maxSize int) error {
+	payload, err := json.Marshal(v)
+	if err != nil {
 		return err
 	}
-	size := binary.BigEndian.Uint32(hdr[:])
-	if size == 0 || int(size) > maxSize {
-		return fmt.Errorf("%w: %d bytes (max %d)", ErrGitStreamTooBig, size, maxSize)
+	if len(payload) > maxSize {
+		return fmt.Errorf("%w: %d > %d", ErrGitStreamTooBig, len(payload), maxSize)
 	}
-	buf := make([]byte, size)
+	return writeRawFrame(w, payload)
+}
+
+func readLenPrefixedJSON(r io.Reader, dst any, maxSize int) error {
+	var lenBuf [4]byte
+	if _, err := io.ReadFull(r, lenBuf[:]); err != nil {
+		return err
+	}
+	n := binary.BigEndian.Uint32(lenBuf[:])
+	if int(n) > maxSize {
+		return fmt.Errorf("%w: %d > %d", ErrGitStreamTooBig, n, maxSize)
+	}
+	buf := make([]byte, n)
 	if _, err := io.ReadFull(r, buf); err != nil {
 		return err
 	}

@@ -29,13 +29,41 @@ class PeerForgeCliTest {
     private final AtomicInteger p2pStatusCode = new AtomicInteger(200);
     private final AtomicReference<String> lastCreateBody = new AtomicReference<>();
     private final AtomicReference<String> lastQuery = new AtomicReference<>();
+    private final AtomicReference<String> lastAuthHeader = new AtomicReference<>();
 
     @BeforeEach
     void setUp() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
 
+        server.createContext("/api/v1/auth/register", ex -> {
+            String reqBody = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if ("POST".equals(ex.getRequestMethod()) && reqBody.contains("alice")) {
+                writeJson(ex, 201, """
+                        {"username":"alice","role":"USER","createdAt":"2026-12-05T10:00:00Z"}
+                        """);
+                return;
+            }
+            writeJson(ex, 409, """
+                    {"status":409,"error":"Conflict","message":"Username already exists"}
+                    """);
+        });
+
+        server.createContext("/api/v1/auth/login", ex -> {
+            String reqBody = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if ("POST".equals(ex.getRequestMethod()) && reqBody.contains("secret123")) {
+                writeJson(ex, 200, """
+                        {"token":"jwt-test-token-123","tokenType":"Bearer","username":"alice","expiresIn":86400}
+                        """);
+                return;
+            }
+            writeJson(ex, 401, """
+                    {"status":401,"error":"Unauthorized","message":"Invalid username or password"}
+                    """);
+        });
+
         server.createContext("/api/v1/p2p/status", ex -> {
+            lastAuthHeader.set(ex.getRequestHeaders().getFirst("Authorization"));
             if (p2pStatusCode.get() != 200) {
                 writeJson(ex, p2pStatusCode.get(), """
                         {"status":500,"error":"Internal Server Error","message":"P2P node offline"}
@@ -192,6 +220,21 @@ class PeerForgeCliTest {
         ExecResult unreachable = exec("--api-url", baseUrl, "p2p", "status");
         assertThat(unreachable.exitCode()).isNotZero();
         assertThat(unreachable.err()).contains("Unable to reach PeerForge backend");
+    }
+
+    @Test
+    void authRegisterLoginAndBearerTokenPropagationWork() {
+        ExecResult regRes = exec("--api-url", baseUrl, "auth", "register", "--username", "alice", "--password", "secret123");
+        assertThat(regRes.exitCode()).isZero();
+        assertThat(regRes.out()).contains("Username: alice").contains("Role:     USER");
+
+        ExecResult loginRes = exec("--api-url", baseUrl, "auth", "login", "--username", "alice", "--password", "secret123");
+        assertThat(loginRes.exitCode()).isZero();
+        assertThat(loginRes.out()).contains("jwt-test-token-123").contains("PEERFORGE_TOKEN");
+
+        ExecResult authedStatus = exec("--api-url", baseUrl, "--token", "jwt-test-token-123", "p2p", "status");
+        assertThat(authedStatus.exitCode()).isZero();
+        assertThat(lastAuthHeader.get()).isEqualTo("Bearer jwt-test-token-123");
     }
 
     private ExecResult exec(String... args) {

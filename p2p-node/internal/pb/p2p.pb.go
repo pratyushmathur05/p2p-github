@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.11
 // 	protoc        v5.29.3
-// source: peerforge/p2p/v1/p2p.proto
+// source: p2p.proto
 
 package p2pv1
 
@@ -29,7 +29,7 @@ type GetNodeInfoRequest struct {
 
 func (x *GetNodeInfoRequest) Reset() {
 	*x = GetNodeInfoRequest{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[0]
+	mi := &file_p2p_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -41,7 +41,7 @@ func (x *GetNodeInfoRequest) String() string {
 func (*GetNodeInfoRequest) ProtoMessage() {}
 
 func (x *GetNodeInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[0]
+	mi := &file_p2p_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -54,7 +54,7 @@ func (x *GetNodeInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNodeInfoRequest.ProtoReflect.Descriptor instead.
 func (*GetNodeInfoRequest) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{0}
+	return file_p2p_proto_rawDescGZIP(), []int{0}
 }
 
 type GetNodeInfoResponse struct {
@@ -69,7 +69,7 @@ type GetNodeInfoResponse struct {
 
 func (x *GetNodeInfoResponse) Reset() {
 	*x = GetNodeInfoResponse{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[1]
+	mi := &file_p2p_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -81,7 +81,7 @@ func (x *GetNodeInfoResponse) String() string {
 func (*GetNodeInfoResponse) ProtoMessage() {}
 
 func (x *GetNodeInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[1]
+	mi := &file_p2p_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -94,7 +94,7 @@ func (x *GetNodeInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNodeInfoResponse.ProtoReflect.Descriptor instead.
 func (*GetNodeInfoResponse) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{1}
+	return file_p2p_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *GetNodeInfoResponse) GetPeerId() string {
@@ -134,7 +134,7 @@ type SignPayloadRequest struct {
 
 func (x *SignPayloadRequest) Reset() {
 	*x = SignPayloadRequest{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[2]
+	mi := &file_p2p_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -146,7 +146,7 @@ func (x *SignPayloadRequest) String() string {
 func (*SignPayloadRequest) ProtoMessage() {}
 
 func (x *SignPayloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[2]
+	mi := &file_p2p_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -159,7 +159,7 @@ func (x *SignPayloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignPayloadRequest.ProtoReflect.Descriptor instead.
 func (*SignPayloadRequest) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{2}
+	return file_p2p_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SignPayloadRequest) GetPayload() []byte {
@@ -178,7 +178,7 @@ type SignPayloadResponse struct {
 
 func (x *SignPayloadResponse) Reset() {
 	*x = SignPayloadResponse{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[3]
+	mi := &file_p2p_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -190,7 +190,7 @@ func (x *SignPayloadResponse) String() string {
 func (*SignPayloadResponse) ProtoMessage() {}
 
 func (x *SignPayloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[3]
+	mi := &file_p2p_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -203,7 +203,7 @@ func (x *SignPayloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignPayloadResponse.ProtoReflect.Descriptor instead.
 func (*SignPayloadResponse) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{3}
+	return file_p2p_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SignPayloadResponse) GetSignature() []byte {
@@ -224,7 +224,7 @@ type VerifyPayloadRequest struct {
 
 func (x *VerifyPayloadRequest) Reset() {
 	*x = VerifyPayloadRequest{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[4]
+	mi := &file_p2p_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -236,7 +236,7 @@ func (x *VerifyPayloadRequest) String() string {
 func (*VerifyPayloadRequest) ProtoMessage() {}
 
 func (x *VerifyPayloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[4]
+	mi := &file_p2p_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -249,7 +249,7 @@ func (x *VerifyPayloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyPayloadRequest.ProtoReflect.Descriptor instead.
 func (*VerifyPayloadRequest) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{4}
+	return file_p2p_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *VerifyPayloadRequest) GetPeerId() string {
@@ -283,7 +283,7 @@ type VerifyPayloadResponse struct {
 
 func (x *VerifyPayloadResponse) Reset() {
 	*x = VerifyPayloadResponse{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[5]
+	mi := &file_p2p_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -295,7 +295,7 @@ func (x *VerifyPayloadResponse) String() string {
 func (*VerifyPayloadResponse) ProtoMessage() {}
 
 func (x *VerifyPayloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[5]
+	mi := &file_p2p_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -308,7 +308,7 @@ func (x *VerifyPayloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyPayloadResponse.ProtoReflect.Descriptor instead.
 func (*VerifyPayloadResponse) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{5}
+	return file_p2p_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *VerifyPayloadResponse) GetValid() bool {
@@ -335,7 +335,7 @@ type PublishRepositoryAnnouncementRequest struct {
 
 func (x *PublishRepositoryAnnouncementRequest) Reset() {
 	*x = PublishRepositoryAnnouncementRequest{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[6]
+	mi := &file_p2p_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +347,7 @@ func (x *PublishRepositoryAnnouncementRequest) String() string {
 func (*PublishRepositoryAnnouncementRequest) ProtoMessage() {}
 
 func (x *PublishRepositoryAnnouncementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[6]
+	mi := &file_p2p_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +360,7 @@ func (x *PublishRepositoryAnnouncementRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use PublishRepositoryAnnouncementRequest.ProtoReflect.Descriptor instead.
 func (*PublishRepositoryAnnouncementRequest) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{6}
+	return file_p2p_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PublishRepositoryAnnouncementRequest) GetRid() string {
@@ -386,7 +386,7 @@ type PublishRepositoryAnnouncementResponse struct {
 
 func (x *PublishRepositoryAnnouncementResponse) Reset() {
 	*x = PublishRepositoryAnnouncementResponse{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[7]
+	mi := &file_p2p_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -398,7 +398,7 @@ func (x *PublishRepositoryAnnouncementResponse) String() string {
 func (*PublishRepositoryAnnouncementResponse) ProtoMessage() {}
 
 func (x *PublishRepositoryAnnouncementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[7]
+	mi := &file_p2p_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -411,7 +411,7 @@ func (x *PublishRepositoryAnnouncementResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use PublishRepositoryAnnouncementResponse.ProtoReflect.Descriptor instead.
 func (*PublishRepositoryAnnouncementResponse) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{7}
+	return file_p2p_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PublishRepositoryAnnouncementResponse) GetPublished() bool {
@@ -429,7 +429,7 @@ type StreamRepositoryAnnouncementsRequest struct {
 
 func (x *StreamRepositoryAnnouncementsRequest) Reset() {
 	*x = StreamRepositoryAnnouncementsRequest{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[8]
+	mi := &file_p2p_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -441,7 +441,7 @@ func (x *StreamRepositoryAnnouncementsRequest) String() string {
 func (*StreamRepositoryAnnouncementsRequest) ProtoMessage() {}
 
 func (x *StreamRepositoryAnnouncementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[8]
+	mi := &file_p2p_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -454,7 +454,7 @@ func (x *StreamRepositoryAnnouncementsRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use StreamRepositoryAnnouncementsRequest.ProtoReflect.Descriptor instead.
 func (*StreamRepositoryAnnouncementsRequest) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{8}
+	return file_p2p_proto_rawDescGZIP(), []int{8}
 }
 
 type RepositoryAnnouncementEvent struct {
@@ -473,7 +473,7 @@ type RepositoryAnnouncementEvent struct {
 
 func (x *RepositoryAnnouncementEvent) Reset() {
 	*x = RepositoryAnnouncementEvent{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[9]
+	mi := &file_p2p_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -485,7 +485,7 @@ func (x *RepositoryAnnouncementEvent) String() string {
 func (*RepositoryAnnouncementEvent) ProtoMessage() {}
 
 func (x *RepositoryAnnouncementEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[9]
+	mi := &file_p2p_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -498,7 +498,7 @@ func (x *RepositoryAnnouncementEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepositoryAnnouncementEvent.ProtoReflect.Descriptor instead.
 func (*RepositoryAnnouncementEvent) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{9}
+	return file_p2p_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RepositoryAnnouncementEvent) GetVersion() uint32 {
@@ -569,7 +569,7 @@ type FetchGitPackRequest struct {
 
 func (x *FetchGitPackRequest) Reset() {
 	*x = FetchGitPackRequest{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[10]
+	mi := &file_p2p_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -581,7 +581,7 @@ func (x *FetchGitPackRequest) String() string {
 func (*FetchGitPackRequest) ProtoMessage() {}
 
 func (x *FetchGitPackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[10]
+	mi := &file_p2p_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -594,7 +594,7 @@ func (x *FetchGitPackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchGitPackRequest.ProtoReflect.Descriptor instead.
 func (*FetchGitPackRequest) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{10}
+	return file_p2p_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *FetchGitPackRequest) GetTargetPeerId() string {
@@ -625,58 +625,6 @@ func (x *FetchGitPackRequest) GetHaveOids() []string {
 	return nil
 }
 
-type FetchGitPackResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Packfile      []byte                 `protobuf:"bytes,1,opt,name=packfile,proto3" json:"packfile,omitempty"`
-	SigrefJson    []byte                 `protobuf:"bytes,2,opt,name=sigref_json,json=sigrefJson,proto3" json:"sigref_json,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FetchGitPackResponse) Reset() {
-	*x = FetchGitPackResponse{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FetchGitPackResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FetchGitPackResponse) ProtoMessage() {}
-
-func (x *FetchGitPackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FetchGitPackResponse.ProtoReflect.Descriptor instead.
-func (*FetchGitPackResponse) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *FetchGitPackResponse) GetPackfile() []byte {
-	if x != nil {
-		return x.Packfile
-	}
-	return nil
-}
-
-func (x *FetchGitPackResponse) GetSigrefJson() []byte {
-	if x != nil {
-		return x.SigrefJson
-	}
-	return nil
-}
-
 type ServeGitPackRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	RequesterPeerId string                 `protobuf:"bytes,1,opt,name=requester_peer_id,json=requesterPeerId,proto3" json:"requester_peer_id,omitempty"`
@@ -689,7 +637,7 @@ type ServeGitPackRequest struct {
 
 func (x *ServeGitPackRequest) Reset() {
 	*x = ServeGitPackRequest{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[12]
+	mi := &file_p2p_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -701,7 +649,7 @@ func (x *ServeGitPackRequest) String() string {
 func (*ServeGitPackRequest) ProtoMessage() {}
 
 func (x *ServeGitPackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[12]
+	mi := &file_p2p_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -714,7 +662,7 @@ func (x *ServeGitPackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServeGitPackRequest.ProtoReflect.Descriptor instead.
 func (*ServeGitPackRequest) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{12}
+	return file_p2p_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ServeGitPackRequest) GetRequesterPeerId() string {
@@ -745,29 +693,31 @@ func (x *ServeGitPackRequest) GetHaveOids() []string {
 	return nil
 }
 
-type ServeGitPackResponse struct {
+// GitPackChunk streams a repository's signed reference inventory (in the initial chunk)
+// followed by bounded packfile byte slices.
+type GitPackChunk struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Packfile      []byte                 `protobuf:"bytes,1,opt,name=packfile,proto3" json:"packfile,omitempty"`
-	SigrefJson    []byte                 `protobuf:"bytes,2,opt,name=sigref_json,json=sigrefJson,proto3" json:"sigref_json,omitempty"`
+	SigrefJson    []byte                 `protobuf:"bytes,1,opt,name=sigref_json,json=sigrefJson,proto3" json:"sigref_json,omitempty"`
+	Data          []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ServeGitPackResponse) Reset() {
-	*x = ServeGitPackResponse{}
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[13]
+func (x *GitPackChunk) Reset() {
+	*x = GitPackChunk{}
+	mi := &file_p2p_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ServeGitPackResponse) String() string {
+func (x *GitPackChunk) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ServeGitPackResponse) ProtoMessage() {}
+func (*GitPackChunk) ProtoMessage() {}
 
-func (x *ServeGitPackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_peerforge_p2p_v1_p2p_proto_msgTypes[13]
+func (x *GitPackChunk) ProtoReflect() protoreflect.Message {
+	mi := &file_p2p_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -778,30 +728,30 @@ func (x *ServeGitPackResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ServeGitPackResponse.ProtoReflect.Descriptor instead.
-func (*ServeGitPackResponse) Descriptor() ([]byte, []int) {
-	return file_peerforge_p2p_v1_p2p_proto_rawDescGZIP(), []int{13}
+// Deprecated: Use GitPackChunk.ProtoReflect.Descriptor instead.
+func (*GitPackChunk) Descriptor() ([]byte, []int) {
+	return file_p2p_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *ServeGitPackResponse) GetPackfile() []byte {
-	if x != nil {
-		return x.Packfile
-	}
-	return nil
-}
-
-func (x *ServeGitPackResponse) GetSigrefJson() []byte {
+func (x *GitPackChunk) GetSigrefJson() []byte {
 	if x != nil {
 		return x.SigrefJson
 	}
 	return nil
 }
 
-var File_peerforge_p2p_v1_p2p_proto protoreflect.FileDescriptor
+func (x *GitPackChunk) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
 
-const file_peerforge_p2p_v1_p2p_proto_rawDesc = "" +
+var File_p2p_proto protoreflect.FileDescriptor
+
+const file_p2p_proto_rawDesc = "" +
 	"\n" +
-	"\x1apeerforge/p2p/v1/p2p.proto\x12\x10peerforge.p2p.v1\"\x14\n" +
+	"\tp2p.proto\x12\x10peerforge.p2p.v1\"\x14\n" +
 	"\x12GetNodeInfoRequest\"\xa0\x01\n" +
 	"\x13GetNodeInfoResponse\x12\x17\n" +
 	"\apeer_id\x18\x01 \x01(\tR\x06peerId\x12!\n" +
@@ -840,45 +790,41 @@ const file_peerforge_p2p_v1_p2p_proto_rawDesc = "" +
 	"\x0etarget_peer_id\x18\x01 \x01(\tR\ftargetPeerId\x12\x10\n" +
 	"\x03rid\x18\x02 \x01(\tR\x03rid\x12\x1b\n" +
 	"\twant_refs\x18\x03 \x03(\tR\bwantRefs\x12\x1b\n" +
-	"\thave_oids\x18\x04 \x03(\tR\bhaveOids\"S\n" +
-	"\x14FetchGitPackResponse\x12\x1a\n" +
-	"\bpackfile\x18\x01 \x01(\fR\bpackfile\x12\x1f\n" +
-	"\vsigref_json\x18\x02 \x01(\fR\n" +
-	"sigrefJson\"\x8d\x01\n" +
+	"\thave_oids\x18\x04 \x03(\tR\bhaveOids\"\x8d\x01\n" +
 	"\x13ServeGitPackRequest\x12*\n" +
 	"\x11requester_peer_id\x18\x01 \x01(\tR\x0frequesterPeerId\x12\x10\n" +
 	"\x03rid\x18\x02 \x01(\tR\x03rid\x12\x1b\n" +
 	"\twant_refs\x18\x03 \x03(\tR\bwantRefs\x12\x1b\n" +
-	"\thave_oids\x18\x04 \x03(\tR\bhaveOids\"S\n" +
-	"\x14ServeGitPackResponse\x12\x1a\n" +
-	"\bpackfile\x18\x01 \x01(\fR\bpackfile\x12\x1f\n" +
-	"\vsigref_json\x18\x02 \x01(\fR\n" +
-	"sigrefJson2\xa7\x05\n" +
+	"\thave_oids\x18\x04 \x03(\tR\bhaveOids\"C\n" +
+	"\fGitPackChunk\x12\x1f\n" +
+	"\vsigref_json\x18\x01 \x01(\fR\n" +
+	"sigrefJson\x12\x12\n" +
+	"\x04data\x18\x02 \x01(\fR\x04data2\xa1\x05\n" +
 	"\x0eP2PNodeService\x12Z\n" +
 	"\vGetNodeInfo\x12$.peerforge.p2p.v1.GetNodeInfoRequest\x1a%.peerforge.p2p.v1.GetNodeInfoResponse\x12Z\n" +
 	"\vSignPayload\x12$.peerforge.p2p.v1.SignPayloadRequest\x1a%.peerforge.p2p.v1.SignPayloadResponse\x12`\n" +
 	"\rVerifyPayload\x12&.peerforge.p2p.v1.VerifyPayloadRequest\x1a'.peerforge.p2p.v1.VerifyPayloadResponse\x12\x90\x01\n" +
 	"\x1dPublishRepositoryAnnouncement\x126.peerforge.p2p.v1.PublishRepositoryAnnouncementRequest\x1a7.peerforge.p2p.v1.PublishRepositoryAnnouncementResponse\x12\x88\x01\n" +
-	"\x1dStreamRepositoryAnnouncements\x126.peerforge.p2p.v1.StreamRepositoryAnnouncementsRequest\x1a-.peerforge.p2p.v1.RepositoryAnnouncementEvent0\x01\x12]\n" +
-	"\fFetchGitPack\x12%.peerforge.p2p.v1.FetchGitPackRequest\x1a&.peerforge.p2p.v1.FetchGitPackResponse2s\n" +
-	"\x12GitTransferBackend\x12]\n" +
-	"\fServeGitPack\x12%.peerforge.p2p.v1.ServeGitPackRequest\x1a&.peerforge.p2p.v1.ServeGitPackResponseB]\n" +
+	"\x1dStreamRepositoryAnnouncements\x126.peerforge.p2p.v1.StreamRepositoryAnnouncementsRequest\x1a-.peerforge.p2p.v1.RepositoryAnnouncementEvent0\x01\x12W\n" +
+	"\fFetchGitPack\x12%.peerforge.p2p.v1.FetchGitPackRequest\x1a\x1e.peerforge.p2p.v1.GitPackChunk0\x012m\n" +
+	"\x12GitTransferBackend\x12W\n" +
+	"\fServeGitPack\x12%.peerforge.p2p.v1.ServeGitPackRequest\x1a\x1e.peerforge.p2p.v1.GitPackChunk0\x01B]\n" +
 	"\x1ecom.peerforge.backend.p2p.grpcB\bP2PProtoP\x01Z/github.com/peerforge/p2p-node/internal/pb;p2pv1b\x06proto3"
 
 var (
-	file_peerforge_p2p_v1_p2p_proto_rawDescOnce sync.Once
-	file_peerforge_p2p_v1_p2p_proto_rawDescData []byte
+	file_p2p_proto_rawDescOnce sync.Once
+	file_p2p_proto_rawDescData []byte
 )
 
-func file_peerforge_p2p_v1_p2p_proto_rawDescGZIP() []byte {
-	file_peerforge_p2p_v1_p2p_proto_rawDescOnce.Do(func() {
-		file_peerforge_p2p_v1_p2p_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_peerforge_p2p_v1_p2p_proto_rawDesc), len(file_peerforge_p2p_v1_p2p_proto_rawDesc)))
+func file_p2p_proto_rawDescGZIP() []byte {
+	file_p2p_proto_rawDescOnce.Do(func() {
+		file_p2p_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_p2p_proto_rawDesc), len(file_p2p_proto_rawDesc)))
 	})
-	return file_peerforge_p2p_v1_p2p_proto_rawDescData
+	return file_p2p_proto_rawDescData
 }
 
-var file_peerforge_p2p_v1_p2p_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
-var file_peerforge_p2p_v1_p2p_proto_goTypes = []any{
+var file_p2p_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_p2p_proto_goTypes = []any{
 	(*GetNodeInfoRequest)(nil),                    // 0: peerforge.p2p.v1.GetNodeInfoRequest
 	(*GetNodeInfoResponse)(nil),                   // 1: peerforge.p2p.v1.GetNodeInfoResponse
 	(*SignPayloadRequest)(nil),                    // 2: peerforge.p2p.v1.SignPayloadRequest
@@ -890,25 +836,24 @@ var file_peerforge_p2p_v1_p2p_proto_goTypes = []any{
 	(*StreamRepositoryAnnouncementsRequest)(nil),  // 8: peerforge.p2p.v1.StreamRepositoryAnnouncementsRequest
 	(*RepositoryAnnouncementEvent)(nil),           // 9: peerforge.p2p.v1.RepositoryAnnouncementEvent
 	(*FetchGitPackRequest)(nil),                   // 10: peerforge.p2p.v1.FetchGitPackRequest
-	(*FetchGitPackResponse)(nil),                  // 11: peerforge.p2p.v1.FetchGitPackResponse
-	(*ServeGitPackRequest)(nil),                   // 12: peerforge.p2p.v1.ServeGitPackRequest
-	(*ServeGitPackResponse)(nil),                  // 13: peerforge.p2p.v1.ServeGitPackResponse
+	(*ServeGitPackRequest)(nil),                   // 11: peerforge.p2p.v1.ServeGitPackRequest
+	(*GitPackChunk)(nil),                          // 12: peerforge.p2p.v1.GitPackChunk
 }
-var file_peerforge_p2p_v1_p2p_proto_depIdxs = []int32{
+var file_p2p_proto_depIdxs = []int32{
 	0,  // 0: peerforge.p2p.v1.P2PNodeService.GetNodeInfo:input_type -> peerforge.p2p.v1.GetNodeInfoRequest
 	2,  // 1: peerforge.p2p.v1.P2PNodeService.SignPayload:input_type -> peerforge.p2p.v1.SignPayloadRequest
 	4,  // 2: peerforge.p2p.v1.P2PNodeService.VerifyPayload:input_type -> peerforge.p2p.v1.VerifyPayloadRequest
 	6,  // 3: peerforge.p2p.v1.P2PNodeService.PublishRepositoryAnnouncement:input_type -> peerforge.p2p.v1.PublishRepositoryAnnouncementRequest
 	8,  // 4: peerforge.p2p.v1.P2PNodeService.StreamRepositoryAnnouncements:input_type -> peerforge.p2p.v1.StreamRepositoryAnnouncementsRequest
 	10, // 5: peerforge.p2p.v1.P2PNodeService.FetchGitPack:input_type -> peerforge.p2p.v1.FetchGitPackRequest
-	12, // 6: peerforge.p2p.v1.GitTransferBackend.ServeGitPack:input_type -> peerforge.p2p.v1.ServeGitPackRequest
+	11, // 6: peerforge.p2p.v1.GitTransferBackend.ServeGitPack:input_type -> peerforge.p2p.v1.ServeGitPackRequest
 	1,  // 7: peerforge.p2p.v1.P2PNodeService.GetNodeInfo:output_type -> peerforge.p2p.v1.GetNodeInfoResponse
 	3,  // 8: peerforge.p2p.v1.P2PNodeService.SignPayload:output_type -> peerforge.p2p.v1.SignPayloadResponse
 	5,  // 9: peerforge.p2p.v1.P2PNodeService.VerifyPayload:output_type -> peerforge.p2p.v1.VerifyPayloadResponse
 	7,  // 10: peerforge.p2p.v1.P2PNodeService.PublishRepositoryAnnouncement:output_type -> peerforge.p2p.v1.PublishRepositoryAnnouncementResponse
 	9,  // 11: peerforge.p2p.v1.P2PNodeService.StreamRepositoryAnnouncements:output_type -> peerforge.p2p.v1.RepositoryAnnouncementEvent
-	11, // 12: peerforge.p2p.v1.P2PNodeService.FetchGitPack:output_type -> peerforge.p2p.v1.FetchGitPackResponse
-	13, // 13: peerforge.p2p.v1.GitTransferBackend.ServeGitPack:output_type -> peerforge.p2p.v1.ServeGitPackResponse
+	12, // 12: peerforge.p2p.v1.P2PNodeService.FetchGitPack:output_type -> peerforge.p2p.v1.GitPackChunk
+	12, // 13: peerforge.p2p.v1.GitTransferBackend.ServeGitPack:output_type -> peerforge.p2p.v1.GitPackChunk
 	7,  // [7:14] is the sub-list for method output_type
 	0,  // [0:7] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
@@ -916,26 +861,26 @@ var file_peerforge_p2p_v1_p2p_proto_depIdxs = []int32{
 	0,  // [0:0] is the sub-list for field type_name
 }
 
-func init() { file_peerforge_p2p_v1_p2p_proto_init() }
-func file_peerforge_p2p_v1_p2p_proto_init() {
-	if File_peerforge_p2p_v1_p2p_proto != nil {
+func init() { file_p2p_proto_init() }
+func file_p2p_proto_init() {
+	if File_p2p_proto != nil {
 		return
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_peerforge_p2p_v1_p2p_proto_rawDesc), len(file_peerforge_p2p_v1_p2p_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_p2p_proto_rawDesc), len(file_p2p_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
-		GoTypes:           file_peerforge_p2p_v1_p2p_proto_goTypes,
-		DependencyIndexes: file_peerforge_p2p_v1_p2p_proto_depIdxs,
-		MessageInfos:      file_peerforge_p2p_v1_p2p_proto_msgTypes,
+		GoTypes:           file_p2p_proto_goTypes,
+		DependencyIndexes: file_p2p_proto_depIdxs,
+		MessageInfos:      file_p2p_proto_msgTypes,
 	}.Build()
-	File_peerforge_p2p_v1_p2p_proto = out.File
-	file_peerforge_p2p_v1_p2p_proto_goTypes = nil
-	file_peerforge_p2p_v1_p2p_proto_depIdxs = nil
+	File_p2p_proto = out.File
+	file_p2p_proto_goTypes = nil
+	file_p2p_proto_depIdxs = nil
 }

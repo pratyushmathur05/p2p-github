@@ -1,7 +1,10 @@
 package grpcserver
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"path/filepath"
 	"testing"
 	"time"
@@ -36,7 +39,7 @@ func TestGRPCBridgeEndToEndAcrossTwoNodes(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	startBridgeNode := func(name string, provider transport.GitPackProvider) (*identity.Identity, *transport.Host, *Server, pb.P2PNodeServiceClient) {
+	startBridgeNode := func(name string, provider transport.GitPackStreamProvider) (*identity.Identity, *transport.Host, *Server, pb.P2PNodeServiceClient) {
 		id, _, err := identity.LoadOrCreate(filepath.Join(t.TempDir(), name+".key"))
 		if err != nil {
 			t.Fatalf("LoadOrCreate(%s) error = %v", name, err)
@@ -78,8 +81,11 @@ func TestGRPCBridgeEndToEndAcrossTwoNodes(t *testing.T) {
 
 	wantPack := []byte("PACK-FROM-NODE-A")
 	wantSigRef := []byte(`{"version":1,"rid":"1111"}`)
-	_, hA, _, clientA := startBridgeNode("node-a", func(_ context.Context, _ peer.ID, req transport.GitPackRequest) (transport.GitPackResponse, error) {
-		return transport.GitPackResponse{Packfile: wantPack, SigRefJSON: wantSigRef}, nil
+	_, hA, _, clientA := startBridgeNode("node-a", func(_ context.Context, _ peer.ID, req transport.GitPackRequest, sendHeader func([]byte) error, sendChunk func([]byte) error) error {
+		if err := sendHeader(wantSigRef); err != nil {
+			return err
+		}
+		return sendChunk(wantPack)
 	})
 	_, hB, _, clientB := startBridgeNode("node-b", nil)
 
@@ -138,8 +144,8 @@ func TestGRPCBridgeEndToEndAcrossTwoNodes(t *testing.T) {
 		t.Fatalf("unexpected streamed event: %+v", ev)
 	}
 
-	// 4. FetchGitPack over libp2p /peerforge/git/1.0.0
-	packResp, err := clientB.FetchGitPack(ctx, &pb.FetchGitPackRequest{
+	// 4. Streaming FetchGitPack over libp2p /peerforge/git/1.0.0
+	packStream, err := clientB.FetchGitPack(ctx, &pb.FetchGitPackRequest{
 		TargetPeerId: hA.PeerID().String(),
 		Rid:          rid,
 		WantRefs:     []string{"refs/heads/main"},
@@ -147,7 +153,24 @@ func TestGRPCBridgeEndToEndAcrossTwoNodes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchGitPack() error = %v", err)
 	}
-	if string(packResp.GetPackfile()) != string(wantPack) || string(packResp.GetSigrefJson()) != string(wantSigRef) {
-		t.Fatalf("unexpected pack response: %+v", packResp)
+	var gotSigRef []byte
+	var gotPack bytes.Buffer
+	for {
+		chunk, recvErr := packStream.Recv()
+		if errors.Is(recvErr, io.EOF) {
+			break
+		}
+		if recvErr != nil {
+			t.Fatalf("packStream.Recv() error = %v", recvErr)
+		}
+		if len(chunk.GetSigrefJson()) > 0 {
+			gotSigRef = append([]byte(nil), chunk.GetSigrefJson()...)
+		}
+		if len(chunk.GetData()) > 0 {
+			gotPack.Write(chunk.GetData())
+		}
+	}
+	if !bytes.Equal(gotPack.Bytes(), wantPack) || !bytes.Equal(gotSigRef, wantSigRef) {
+		t.Fatalf("unexpected pack response: pack=%q sigref=%q", gotPack.String(), string(gotSigRef))
 	}
 }

@@ -1,10 +1,13 @@
 package com.peerforge.backend.p2p;
 
 import com.peerforge.backend.common.GlobalExceptionHandler;
+import com.peerforge.backend.security.JwtService;
+import com.peerforge.backend.security.UserStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -17,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(P2PStatusController.class)
 @Import(GlobalExceptionHandler.class)
+@WithMockUser(username = "alice")
 class P2PStatusControllerTest {
 
     @Autowired
@@ -24,6 +28,12 @@ class P2PStatusControllerTest {
 
     @MockitoBean
     private P2PClient p2pClient;
+
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private UserStore userStore;
 
     @Test
     void returnsNodeStatus() throws Exception {

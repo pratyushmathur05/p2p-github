@@ -6,11 +6,14 @@ import com.peerforge.backend.common.ResourceConflictException;
 import com.peerforge.backend.common.ResourceNotFoundException;
 import com.peerforge.backend.git.GitRefInfo;
 import com.peerforge.backend.git.browse.GitBrowseService;
+import com.peerforge.backend.security.JwtService;
+import com.peerforge.backend.security.UserStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -20,6 +23,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(RepositoryController.class)
 @Import(GlobalExceptionHandler.class)
+@WithMockUser(username = "alice")
 class RepositoryControllerTest {
 
     private static final String VALID_RID = "a".repeat(64);
@@ -44,13 +49,20 @@ class RepositoryControllerTest {
     @MockitoBean
     private GitBrowseService gitBrowseService;
 
+    @MockitoBean
+    private JwtService jwtService;
+
+    @MockitoBean
+    private UserStore userStore;
+
     @Test
     void createRepositoryReturns201() throws Exception {
         RepositoryResponse response = new RepositoryResponse(
                 VALID_RID, "demo", "desc", VALID_PEER_ID, "{}", OffsetDateTime.now(ZoneOffset.UTC), OffsetDateTime.now(ZoneOffset.UTC));
-        when(repositoryService.createRepository(any())).thenReturn(response);
+        when(repositoryService.createRepository(any(), any())).thenReturn(response);
 
         mockMvc.perform(post("/api/v1/repositories")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"demo","description":"desc","creatorPeerId":"%s"}
@@ -63,6 +75,7 @@ class RepositoryControllerTest {
     @Test
     void createRepositoryRejectsInvalidPayloadWith400() throws Exception {
         mockMvc.perform(post("/api/v1/repositories")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"","creatorPeerId":""}
@@ -103,9 +116,10 @@ class RepositoryControllerTest {
 
     @Test
     void duplicateRepositoryReturns409() throws Exception {
-        when(repositoryService.createRepository(any())).thenThrow(new ResourceConflictException("Already exists"));
+        when(repositoryService.createRepository(any(), any())).thenThrow(new ResourceConflictException("Already exists"));
 
         mockMvc.perform(post("/api/v1/repositories")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"demo","creatorPeerId":"%s"}
@@ -121,12 +135,12 @@ class RepositoryControllerTest {
         when(replicationService.syncRepository(VALID_RID, VALID_PEER_ID))
                 .thenReturn(new ReplicationService.SyncResult(VALID_RID, List.of(VALID_PEER_ID), 1));
 
-        mockMvc.perform(post("/api/v1/repositories/" + VALID_RID + "/announce"))
+        mockMvc.perform(post("/api/v1/repositories/" + VALID_RID + "/announce").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rid").value(VALID_RID))
                 .andExpect(jsonPath("$.refCount").value(1));
 
-        mockMvc.perform(post("/api/v1/repositories/" + VALID_RID + "/sync").param("peerId", VALID_PEER_ID))
+        mockMvc.perform(post("/api/v1/repositories/" + VALID_RID + "/sync").with(csrf()).param("peerId", VALID_PEER_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.syncedPeers[0]").value(VALID_PEER_ID))
                 .andExpect(jsonPath("$.refsUpdated").value(1));

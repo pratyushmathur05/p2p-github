@@ -22,11 +22,17 @@ public class PeerForgeApiClient {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
     private final String baseUrl;
+    private final String token;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
 
     public PeerForgeApiClient(String rawBaseUrl) {
+        this(rawBaseUrl, null);
+    }
+
+    public PeerForgeApiClient(String rawBaseUrl, String token) {
         this.baseUrl = validateAndNormalizeBaseUrl(rawBaseUrl);
+        this.token = (token != null && !token.isBlank()) ? token.trim() : null;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT)
                 .build();
@@ -46,6 +52,16 @@ public class PeerForgeApiClient {
 
     public ApiDtos.P2PStatusDto getP2PStatus() {
         return send("GET", "/api/v1/p2p/status", null, new TypeReference<>() {});
+    }
+
+    public ApiDtos.UserProfileDto register(String username, String password) {
+        ApiDtos.AuthCredentialsDto body = new ApiDtos.AuthCredentialsDto(username, password);
+        return send("POST", "/api/v1/auth/register", body, new TypeReference<>() {});
+    }
+
+    public ApiDtos.AuthTokenDto login(String username, String password) {
+        ApiDtos.AuthCredentialsDto body = new ApiDtos.AuthCredentialsDto(username, password);
+        return send("POST", "/api/v1/auth/login", body, new TypeReference<>() {});
     }
 
     public ApiDtos.RepositoryDto createRepository(String name, String description, String creatorPeerId, String nonce) {
@@ -94,6 +110,9 @@ public class PeerForgeApiClient {
                 .uri(URI.create(baseUrl + path))
                 .timeout(REQUEST_TIMEOUT)
                 .header("Accept", "application/json");
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
 
         if (body == null) {
             builder.method(method, HttpRequest.BodyPublishers.noBody());

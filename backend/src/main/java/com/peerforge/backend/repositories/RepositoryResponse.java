@@ -7,16 +7,30 @@ public record RepositoryResponse(
         String name,
         String description,
         String creatorPeerId,
+        String ownerUsername,
         String identityDocumentJson,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {
+    public RepositoryResponse(
+            String rid,
+            String name,
+            String description,
+            String creatorPeerId,
+            String identityDocumentJson,
+            OffsetDateTime createdAt,
+            OffsetDateTime updatedAt
+    ) {
+        this(rid, name, description, creatorPeerId, null, identityDocumentJson, createdAt, updatedAt);
+    }
+
     public static RepositoryResponse fromEntity(RepositoryEntity entity) {
         return new RepositoryResponse(
                 entity.getRid(),
                 entity.getName(),
                 entity.getDescription(),
                 entity.getCreatorPeerId(),
+                entity.getOwnerUsername(),
                 entity.getIdentityDocumentJson(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()

@@ -25,6 +25,9 @@ func TestDefaultConfigIsValid(t *testing.T) {
 	if cfg.NodeAnnouncementTopic != DefaultNodeAnnouncementTopic {
 		t.Fatalf("unexpected default NodeAnnouncementTopic: %q", cfg.NodeAnnouncementTopic)
 	}
+	if cfg.MaxConnectedPeers != DefaultMaxConnectedPeers {
+		t.Fatalf("unexpected default MaxConnectedPeers: %d", cfg.MaxConnectedPeers)
+	}
 }
 
 func TestConfigValidation(t *testing.T) {
@@ -86,6 +89,16 @@ func TestConfigValidation(t *testing.T) {
 		{
 			name:    "invalid DHT mode",
 			mutate:  func(c *Config) { c.DHTMode = "invalid" },
+			wantErr: true,
+		},
+		{
+			name:    "zero max connected peers",
+			mutate:  func(c *Config) { c.MaxConnectedPeers = 0 },
+			wantErr: true,
+		},
+		{
+			name:    "negative max connected peers",
+			mutate:  func(c *Config) { c.MaxConnectedPeers = -5 },
 			wantErr: true,
 		},
 		{

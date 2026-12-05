@@ -2,7 +2,7 @@ package com.peerforge.backend.p2p;
 
 import com.peerforge.backend.common.InvalidRequestException;
 import com.peerforge.backend.p2p.grpc.FetchGitPackRequest;
-import com.peerforge.backend.p2p.grpc.FetchGitPackResponse;
+import com.peerforge.backend.p2p.grpc.GitPackChunk;
 import com.peerforge.backend.p2p.grpc.GetNodeInfoRequest;
 import com.peerforge.backend.p2p.grpc.GetNodeInfoResponse;
 import com.peerforge.backend.p2p.grpc.P2PNodeServiceGrpc;
@@ -16,8 +16,14 @@ import io.grpc.netty.shaded.io.grpc.netty.NettyChannelBuilder;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Component;
 
+import java.io.BufferedOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -46,7 +52,7 @@ public class GrpcP2PClient implements P2PClient {
         synchronized (this) {
             if (this.channel == null || this.channel.isShutdown()) {
                 HostPort hp = parseLoopback(properties.getNodeGrpcAddr());
-                int maxBytes = properties.getMaxPackMessageBytes() + 64 * 1024;
+                int maxBytes = Math.max(1024 * 1024 + 64 * 1024, properties.getMaxPackMessageBytes() + 64 * 1024);
                 this.channel = NettyChannelBuilder.forAddress(hp.host(), hp.port())
                         .usePlaintext()
                         .maxInboundMessageSize(maxBytes)
@@ -88,7 +94,7 @@ public class GrpcP2PClient implements P2PClient {
     }
 
     @Override
-    public FetchedPack fetchGitPack(String targetPeerId, String rid, List<String> wantRefs, List<String> haveOids) {
+    public FetchedPackFile fetchGitPackStream(String targetPeerId, String rid, List<String> wantRefs, List<String> haveOids) {
         FetchGitPackRequest.Builder req = FetchGitPackRequest.newBuilder()
                 .setTargetPeerId(targetPeerId)
                 .setRid(rid);
@@ -98,8 +104,43 @@ public class GrpcP2PClient implements P2PClient {
         if (haveOids != null) {
             req.addAllHaveOids(haveOids);
         }
-        FetchGitPackResponse resp = blockingStub().fetchGitPack(req.build());
-        return new FetchedPack(resp.getPackfile().toByteArray(), resp.getSigrefJson().toByteArray());
+
+        Path tempFile;
+        try {
+            tempFile = Files.createTempFile("peerforge-pack-", ".pack");
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to allocate temporary packfile", e);
+        }
+
+        try {
+            byte[] sigrefJson = new byte[0];
+            Iterator<GitPackChunk> chunks = blockingStub().fetchGitPack(req.build());
+            try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(tempFile))) {
+                while (chunks.hasNext()) {
+                    GitPackChunk chunk = chunks.next();
+                    if (!chunk.getSigrefJson().isEmpty() && sigrefJson.length == 0) {
+                        sigrefJson = chunk.getSigrefJson().toByteArray();
+                    }
+                    if (!chunk.getData().isEmpty()) {
+                        chunk.getData().writeTo(out);
+                    }
+                }
+            }
+            return new FetchedPackFile(tempFile, sigrefJson);
+        } catch (Throwable t) {
+            try {
+                Files.deleteIfExists(tempFile);
+            } catch (IOException suppressed) {
+                t.addSuppressed(suppressed);
+            }
+            if (t instanceof IOException ioEx) {
+                throw new UncheckedIOException("Failed to stream packfile to temp file", ioEx);
+            }
+            if (t instanceof RuntimeException rt) {
+                throw rt;
+            }
+            throw new RuntimeException(t);
+        }
     }
 
     public Context.CancellableContext streamAnnouncements(Consumer<RepositoryAnnouncementEvent> handler) {

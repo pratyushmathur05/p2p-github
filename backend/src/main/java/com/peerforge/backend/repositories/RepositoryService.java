@@ -6,6 +6,8 @@ import com.peerforge.backend.git.GitRefInfo;
 import com.peerforge.backend.git.GitStorageService;
 import com.peerforge.backend.repositories.identity.RepositoryIdService;
 import com.peerforge.backend.repositories.identity.RepositoryIdentityDocument;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -30,6 +32,10 @@ public class RepositoryService {
     }
 
     public RepositoryResponse createRepository(CreateRepositoryRequest request) {
+        return createRepository(request, null);
+    }
+
+    public RepositoryResponse createRepository(CreateRepositoryRequest request, String ownerUsername) {
         String nonce = (request.nonce() == null || request.nonce().isBlank())
                 ? repositoryIdService.generateNonce()
                 : request.nonce().trim();
@@ -51,11 +57,13 @@ public class RepositoryService {
         gitStorageService.initBareRepository(rid);
         try {
             OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            String normalizedOwner = (ownerUsername != null && !ownerUsername.isBlank()) ? ownerUsername.trim() : null;
             RepositoryEntity entity = new RepositoryEntity(
                     rid,
                     doc.name(),
                     request.description(),
                     doc.creatorPeerId(),
+                    normalizedOwner,
                     canonicalJson,
                     now,
                     now
@@ -89,5 +97,24 @@ public class RepositoryService {
             throw new ResourceNotFoundException("Repository not found: " + rid);
         }
         return gitStorageService.listRefs(rid, peerId);
+    }
+
+    public void assertOwnerOrAdmin(String rid, Authentication authentication) {
+        repositoryIdService.validateRid(rid);
+        RepositoryEntity entity = metadataStore.findById(rid)
+                .orElseThrow(() -> new ResourceNotFoundException("Repository not found: " + rid));
+        String owner = entity.getOwnerUsername();
+        if (owner == null || owner.isBlank()) {
+            return;
+        }
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new AccessDeniedException("Only repository owner '" + owner + "' or ADMIN may perform this operation");
+        }
+        boolean isOwner = owner.equals(authentication.getName());
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isOwner && !isAdmin) {
+            throw new AccessDeniedException("Only repository owner '" + owner + "' or ADMIN may perform this operation");
+        }
     }
 }

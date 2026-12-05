@@ -6,9 +6,11 @@ import com.peerforge.backend.git.GitStorageService;
 import com.peerforge.backend.p2p.P2PClient;
 import com.peerforge.backend.p2p.P2PProperties;
 import com.peerforge.backend.repositories.ReplicationService;
+import com.peerforge.backend.repositories.RepositoryService;
 import com.peerforge.backend.repositories.identity.RepositoryIdService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectIdRef;
 import org.eclipse.jgit.lib.Ref;
@@ -49,6 +51,7 @@ public class GitSmartHttpService {
 
     private final RepositoryIdService repositoryIdService;
     private final GitStorageService gitStorageService;
+    private final RepositoryService repositoryService;
     private final ReplicationService replicationService;
     private final P2PClient p2pClient;
     private final P2PProperties p2pProperties;
@@ -57,6 +60,7 @@ public class GitSmartHttpService {
     public GitSmartHttpService(
             RepositoryIdService repositoryIdService,
             GitStorageService gitStorageService,
+            RepositoryService repositoryService,
             ReplicationService replicationService,
             P2PClient p2pClient,
             P2PProperties p2pProperties,
@@ -64,6 +68,7 @@ public class GitSmartHttpService {
     ) {
         this.repositoryIdService = repositoryIdService;
         this.gitStorageService = gitStorageService;
+        this.repositoryService = repositoryService;
         this.replicationService = replicationService;
         this.p2pClient = p2pClient;
         this.p2pProperties = p2pProperties;
@@ -80,6 +85,9 @@ public class GitSmartHttpService {
         Path repoPath = validateAndResolveRepo(rid);
         if (!SERVICE_UPLOAD_PACK.equals(service) && !SERVICE_RECEIVE_PACK.equals(service)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Unsupported Git service: " + service);
+        }
+        if (SERVICE_RECEIVE_PACK.equals(service)) {
+            repositoryService.assertOwnerOrAdmin(rid, SecurityContextHolder.getContext().getAuthentication());
         }
         if (peerId != null && !peerId.isBlank()) {
             repositoryIdService.validatePeerId(peerId);
@@ -142,6 +150,7 @@ public class GitSmartHttpService {
             HttpServletResponse response
     ) throws IOException {
         Path repoPath = validateAndResolveRepo(rid);
+        repositoryService.assertOwnerOrAdmin(rid, SecurityContextHolder.getContext().getAuthentication());
 
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType("application/x-" + SERVICE_RECEIVE_PACK + "-result");

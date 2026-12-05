@@ -36,8 +36,9 @@ type RendezvousService struct {
 	wg               sync.WaitGroup
 	closeOnce        sync.Once
 
-	inFlightMu sync.Mutex
-	inFlight   map[peer.ID]struct{}
+	inFlightMu        sync.Mutex
+	inFlight          map[peer.ID]struct{}
+	maxConnectedPeers int
 }
 
 // NewRendezvousService constructs a RoutingDiscovery-backed rendezvous service.
@@ -59,13 +60,21 @@ func NewRendezvousService(d *dht.IpfsDHT, h host.Host, namespace string, interva
 	}
 
 	return &RendezvousService{
-		rd:        routing.NewRoutingDiscovery(d),
-		host:      h,
-		namespace: namespace,
-		interval:  interval,
-		timeout:   timeout,
-		inFlight:  make(map[peer.ID]struct{}),
+		rd:                routing.NewRoutingDiscovery(d),
+		host:              h,
+		namespace:         namespace,
+		interval:          interval,
+		timeout:           timeout,
+		inFlight:          make(map[peer.ID]struct{}),
+		maxConnectedPeers: 50,
 	}, nil
+}
+
+// SetMaxConnectedPeers configures the maximum number of connected peers allowed before discovery stops dialing.
+func (r *RendezvousService) SetMaxConnectedPeers(maxPeers int) {
+	r.inFlightMu.Lock()
+	r.maxConnectedPeers = maxPeers
+	r.inFlightMu.Unlock()
 }
 
 // AdvertiseOnce publishes a single provider advertisement in the rendezvous namespace.
@@ -211,7 +220,11 @@ func (r *RendezvousService) DiscoverAndConnectOnce(ctx context.Context, dialTime
 		if r.host.Network().Connectedness(info.ID) == network.Connected {
 			continue
 		}
-		if !r.acquireDial(info.ID) {
+		acquired, capReached := r.tryAcquireDialSlot(info.ID)
+		if capReached {
+			break
+		}
+		if !acquired {
 			continue
 		}
 
@@ -245,13 +258,21 @@ func (r *RendezvousService) DiscoverAndConnectOnce(ctx context.Context, dialTime
 }
 
 func (r *RendezvousService) acquireDial(id peer.ID) bool {
+	acquired, _ := r.tryAcquireDialSlot(id)
+	return acquired
+}
+
+func (r *RendezvousService) tryAcquireDialSlot(id peer.ID) (acquired bool, capReached bool) {
 	r.inFlightMu.Lock()
 	defer r.inFlightMu.Unlock()
 	if _, busy := r.inFlight[id]; busy {
-		return false
+		return false, false
+	}
+	if r.maxConnectedPeers > 0 && len(r.host.Network().Peers())+len(r.inFlight) >= r.maxConnectedPeers {
+		return false, true
 	}
 	r.inFlight[id] = struct{}{}
-	return true
+	return true, false
 }
 
 func (r *RendezvousService) releaseDial(id peer.ID) {

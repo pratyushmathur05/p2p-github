@@ -8,9 +8,11 @@ import com.peerforge.backend.repositories.CreateRepositoryRequest;
 import com.peerforge.backend.repositories.RepositoryResponse;
 import com.peerforge.backend.repositories.sigref.SigRefService;
 import com.peerforge.backend.repositories.sigref.SignedRefInventory;
+import com.peerforge.backend.security.AuthDtos;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.transport.RefSpec;
+import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +20,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -99,8 +102,22 @@ class GitSmartHttpIntegrationTest {
                 baseUrl + "/git/" + missingRid + ".git/git-upload-pack", new HttpEntity<>(new byte[0]), String.class);
         assertThat(missingUpload.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
-        ResponseEntity<String> missingReceive = restTemplate.postForEntity(
+        ResponseEntity<String> missingReceiveUnauth = restTemplate.postForEntity(
                 baseUrl + "/git/" + missingRid + ".git/git-receive-pack", new HttpEntity<>(new byte[0]), String.class);
+        assertThat(missingReceiveUnauth.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        restTemplate.postForEntity(
+                baseUrl + "/api/v1/auth/register",
+                new AuthDtos.RegisterRequest("gitprobe", "secret123"),
+                AuthDtos.UserProfileResponse.class
+        );
+        HttpHeaders basicHeaders = new HttpHeaders();
+        basicHeaders.setBasicAuth("gitprobe", "secret123");
+        ResponseEntity<String> missingReceive = restTemplate.postForEntity(
+                baseUrl + "/git/" + missingRid + ".git/git-receive-pack",
+                new HttpEntity<>(new byte[0], basicHeaders),
+                String.class
+        );
         assertThat(missingReceive.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
@@ -122,9 +139,24 @@ class GitSmartHttpIntegrationTest {
         });
 
         String baseUrl = "http://localhost:" + port;
+        restTemplate.postForEntity(
+                baseUrl + "/api/v1/auth/register",
+                new AuthDtos.RegisterRequest("smartuser", "secret123"),
+                AuthDtos.UserProfileResponse.class
+        );
+        ResponseEntity<AuthDtos.AuthTokenResponse> loginResp = restTemplate.postForEntity(
+                baseUrl + "/api/v1/auth/login",
+                new AuthDtos.LoginRequest("smartuser", "secret123"),
+                AuthDtos.AuthTokenResponse.class
+        );
+        assertThat(loginResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String jwt = loginResp.getBody().token();
+
+        HttpHeaders authHeaders = new HttpHeaders();
+        authHeaders.setBearerAuth(jwt);
         ResponseEntity<RepositoryResponse> created = restTemplate.postForEntity(
                 baseUrl + "/api/v1/repositories",
-                new CreateRepositoryRequest("smart-http-repo", "Smart HTTP test", localPeerId, null),
+                new HttpEntity<>(new CreateRepositoryRequest("smart-http-repo", "Smart HTTP test", localPeerId, null), authHeaders),
                 RepositoryResponse.class
         );
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -154,6 +186,7 @@ class GitSmartHttpIntegrationTest {
 
             localGit.push()
                     .setRemote(remoteUrl)
+                    .setCredentialsProvider(new UsernamePasswordCredentialsProvider("smartuser", "secret123"))
                     .setRefSpecs(new RefSpec("refs/heads/main:refs/heads/main"))
                     .call();
         }

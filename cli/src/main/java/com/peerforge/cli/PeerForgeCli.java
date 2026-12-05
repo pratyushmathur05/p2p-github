@@ -1,6 +1,7 @@
 package com.peerforge.cli;
 
 import com.peerforge.cli.client.PeerForgeApiClient;
+import com.peerforge.cli.cmd.AuthCommand;
 import com.peerforge.cli.cmd.P2PCommand;
 import com.peerforge.cli.cmd.RepoCommand;
 import picocli.CommandLine;
@@ -18,6 +19,7 @@ import java.io.PrintWriter;
         version = "peerforge 0.1.0",
         description = "PeerForge decentralized Git hosting CLI",
         subcommands = {
+                AuthCommand.class,
                 P2PCommand.class,
                 RepoCommand.class
         }
@@ -35,6 +37,13 @@ public class PeerForgeCli implements Runnable {
             description = "PeerForge backend base URL (default: PEERFORGE_API_URL or http://localhost:8080)"
     )
     private String apiUrl;
+
+    @Option(
+            names = "--token",
+            scope = ScopeType.INHERIT,
+            description = "JWT Bearer token (default: PEERFORGE_TOKEN)"
+    )
+    private String token;
 
     @Option(
             names = "--json",
@@ -72,12 +81,16 @@ public class PeerForgeCli implements Runnable {
     }
 
     public PeerForgeApiClient createClient() {
-        String resolved = apiUrl;
-        if (resolved == null || resolved.isBlank()) {
+        String resolvedUrl = apiUrl;
+        if (resolvedUrl == null || resolvedUrl.isBlank()) {
             String envUrl = System.getenv("PEERFORGE_API_URL");
-            resolved = (envUrl != null && !envUrl.isBlank()) ? envUrl : DEFAULT_API_URL;
+            resolvedUrl = (envUrl != null && !envUrl.isBlank()) ? envUrl : DEFAULT_API_URL;
         }
-        return new PeerForgeApiClient(resolved);
+        String resolvedToken = token;
+        if (resolvedToken == null || resolvedToken.isBlank()) {
+            resolvedToken = System.getenv("PEERFORGE_TOKEN");
+        }
+        return new PeerForgeApiClient(resolvedUrl, resolvedToken);
     }
 
     public boolean isJsonOutput() {

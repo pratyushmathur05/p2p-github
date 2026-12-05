@@ -20,7 +20,10 @@ import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigInteger;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -116,7 +119,7 @@ class ReplicationServiceTest {
             }
 
             @Override
-            public FetchedPack fetchGitPack(String targetPeerId, String rid, List<String> wantRefs, List<String> haveOids) {
+            public FetchedPackFile fetchGitPackStream(String targetPeerId, String rid, List<String> wantRefs, List<String> haveOids) {
                 throw new UnsupportedOperationException();
             }
         };
@@ -150,10 +153,16 @@ class ReplicationServiceTest {
             }
 
             @Override
-            public FetchedPack fetchGitPack(String targetPeerId, String rid, List<String> wantRefs, List<String> haveOids) {
-                byte[] pack = packA.exportPack(rid, wantRefs, haveOids);
-                SignedRefInventory inv = sigRefA.loadFromRepo(rid, peerA).orElseThrow();
-                return new FetchedPack(pack, sigRefA.serialize(inv));
+            public FetchedPackFile fetchGitPackStream(String targetPeerId, String rid, List<String> wantRefs, List<String> haveOids) {
+                try {
+                    byte[] pack = packA.exportPack(rid, wantRefs, haveOids);
+                    Path tmp = Files.createTempFile("test-pack-", ".pack");
+                    Files.write(tmp, pack);
+                    SignedRefInventory inv = sigRefA.loadFromRepo(rid, peerA).orElseThrow();
+                    return new FetchedPackFile(tmp, sigRefA.serialize(inv));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
             }
         };
 
@@ -184,10 +193,15 @@ class ReplicationServiceTest {
             }
 
             @Override
-            public FetchedPack fetchGitPack(String targetPeerId, String rid, List<String> wantRefs, List<String> haveOids) {
-                FetchedPack fp = clientB.fetchGitPack(targetPeerId, rid, wantRefs, haveOids);
-                byte[] badSigRef = new String(fp.sigrefJson()).replace(commitHex, "e".repeat(40)).getBytes();
-                return new FetchedPack(fp.packfile(), badSigRef);
+            public FetchedPackFile fetchGitPackStream(String targetPeerId, String rid, List<String> wantRefs, List<String> haveOids) {
+                try (FetchedPackFile fp = clientB.fetchGitPackStream(targetPeerId, rid, wantRefs, haveOids)) {
+                    Path tmp = Files.createTempFile("test-tampered-", ".pack");
+                    Files.copy(fp.packfile(), tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    byte[] badSigRef = new String(fp.sigrefJson()).replace(commitHex, "e".repeat(40)).getBytes();
+                    return new FetchedPackFile(tmp, badSigRef);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
             }
         };
         ReplicationService repTampered = new ReplicationService(

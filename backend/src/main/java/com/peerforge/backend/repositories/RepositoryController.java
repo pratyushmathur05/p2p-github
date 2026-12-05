@@ -8,6 +8,7 @@ import com.peerforge.backend.git.browse.RepositoryPeerInfo;
 import com.peerforge.backend.git.browse.TreeEntryInfo;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,8 +40,12 @@ public class RepositoryController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public RepositoryResponse createRepository(@Valid @RequestBody CreateRepositoryRequest request) {
-        return repositoryService.createRepository(request);
+    public RepositoryResponse createRepository(
+            @Valid @RequestBody CreateRepositoryRequest request,
+            Authentication authentication
+    ) {
+        String owner = authentication != null ? authentication.getName() : null;
+        return repositoryService.createRepository(request, owner);
     }
 
     @GetMapping
@@ -62,15 +67,21 @@ public class RepositoryController {
     }
 
     @PostMapping("/{rid}/announce")
-    public ReplicationService.AnnounceResult announceRepository(@PathVariable String rid) {
+    public ReplicationService.AnnounceResult announceRepository(
+            @PathVariable String rid,
+            Authentication authentication
+    ) {
+        repositoryService.assertOwnerOrAdmin(rid, authentication);
         return replicationService.announceRepository(rid);
     }
 
     @PostMapping("/{rid}/sync")
     public ReplicationService.SyncResult syncRepository(
             @PathVariable String rid,
-            @RequestParam(required = false) String peerId
+            @RequestParam(required = false) String peerId,
+            Authentication authentication
     ) {
+        repositoryService.assertOwnerOrAdmin(rid, authentication);
         return replicationService.syncRepository(rid, peerId);
     }
 

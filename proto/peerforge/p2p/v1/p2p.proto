@@ -15,13 +15,13 @@ service P2PNodeService {
   rpc VerifyPayload(VerifyPayloadRequest) returns (VerifyPayloadResponse);
   rpc PublishRepositoryAnnouncement(PublishRepositoryAnnouncementRequest) returns (PublishRepositoryAnnouncementResponse);
   rpc StreamRepositoryAnnouncements(StreamRepositoryAnnouncementsRequest) returns (stream RepositoryAnnouncementEvent);
-  rpc FetchGitPack(FetchGitPackRequest) returns (FetchGitPackResponse);
+  rpc FetchGitPack(FetchGitPackRequest) returns (stream GitPackChunk);
 }
 
 // GitTransferBackend is exposed by the Java backend strictly on loopback (127.0.0.1)
 // so the Go daemon can delegate incoming /peerforge/git/1.0.0 packfile requests to JGit.
 service GitTransferBackend {
-  rpc ServeGitPack(ServeGitPackRequest) returns (ServeGitPackResponse);
+  rpc ServeGitPack(ServeGitPackRequest) returns (stream GitPackChunk);
 }
 
 message GetNodeInfoRequest {}
@@ -81,11 +81,6 @@ message FetchGitPackRequest {
   repeated string have_oids = 4;
 }
 
-message FetchGitPackResponse {
-  bytes packfile = 1;
-  bytes sigref_json = 2;
-}
-
 message ServeGitPackRequest {
   string requester_peer_id = 1;
   string rid = 2;
@@ -93,7 +88,9 @@ message ServeGitPackRequest {
   repeated string have_oids = 4;
 }
 
-message ServeGitPackResponse {
-  bytes packfile = 1;
-  bytes sigref_json = 2;
+// GitPackChunk streams a repository's signed reference inventory (in the initial chunk)
+// followed by bounded packfile byte slices.
+message GitPackChunk {
+  bytes sigref_json = 1;
+  bytes data = 2;
 }
