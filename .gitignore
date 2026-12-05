@@ -18,6 +18,9 @@ p2p-node/node
 backend/target/
 backend/build/
 backend/.gradle/
+cli/target/
+cli/build/
+cli/.gradle/
 *.class
 *.jar
 *.war
