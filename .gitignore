@@ -1,0 +1,37 @@
+# Cryptographic keys, secrets, and runtime state
+*.key
+*.pem
+.env
+.env.*
+.peerforge/
+/repositories/
+/p2p-node/repositories/
+
+# Go build & test artifacts
+*.exe
+*.test
+*.out
+p2p-node/bin/
+p2p-node/node
+
+# Java / Maven
+backend/target/
+backend/build/
+backend/.gradle/
+*.class
+*.jar
+*.war
+*.log
+logs/
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+*.iml
+.vscode/
+
+# Scratch / conversation exports
+current conversation.txt

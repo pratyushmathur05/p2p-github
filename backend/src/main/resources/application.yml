@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: peerforge-backend
+  datasource:
+    url: ${PEERFORGE_DB_URL:jdbc:postgresql://localhost:5432/peerforge}
+    username: ${PEERFORGE_DB_USER:peerforge}
+    password: ${PEERFORGE_DB_PASSWORD:peerforge}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+peerforge:
+  storage:
+    repositories-dir: ${PEERFORGE_REPOS_DIR:${user.home}/.peerforge/repositories}
+  p2p:
+    enabled: ${PEERFORGE_P2P_ENABLED:false}
+    node-grpc-addr: ${PEERFORGE_NODE_GRPC_ADDR:127.0.0.1:9090}
+    git-backend-addr: ${PEERFORGE_GIT_BACKEND_ADDR:127.0.0.1:9091}
+    max-pack-message-bytes: ${PEERFORGE_MAX_PACK_BYTES:16777216}

@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package peerforge.p2p.v1;
+
+option go_package = "github.com/peerforge/p2p-node/internal/pb;p2pv1";
+option java_multiple_files = true;
+option java_package = "com.peerforge.backend.p2p.grpc";
+option java_outer_classname = "P2PProto";
+
+// P2PNodeService is exposed by the Go libp2p daemon strictly on loopback (127.0.0.1).
+// It provides node identity/signing, repository GossipSub announcements, and raw Git packfile transport.
+service P2PNodeService {
+  rpc GetNodeInfo(GetNodeInfoRequest) returns (GetNodeInfoResponse);
+  rpc SignPayload(SignPayloadRequest) returns (SignPayloadResponse);
+  rpc VerifyPayload(VerifyPayloadRequest) returns (VerifyPayloadResponse);
+  rpc PublishRepositoryAnnouncement(PublishRepositoryAnnouncementRequest) returns (PublishRepositoryAnnouncementResponse);
+  rpc StreamRepositoryAnnouncements(StreamRepositoryAnnouncementsRequest) returns (stream RepositoryAnnouncementEvent);
+  rpc FetchGitPack(FetchGitPackRequest) returns (FetchGitPackResponse);
+}
+
+// GitTransferBackend is exposed by the Java backend strictly on loopback (127.0.0.1)
+// so the Go daemon can delegate incoming /peerforge/git/1.0.0 packfile requests to JGit.
+service GitTransferBackend {
+  rpc ServeGitPack(ServeGitPackRequest) returns (ServeGitPackResponse);
+}
+
+message GetNodeInfoRequest {}
+
+message GetNodeInfoResponse {
+  string peer_id = 1;
+  repeated string listen_addrs = 2;
+  repeated string connected_peers = 3;
+  bytes public_key_raw = 4;
+}
+
+message SignPayloadRequest {
+  bytes payload = 1;
+}
+
+message SignPayloadResponse {
+  bytes signature = 1;
+}
+
+message VerifyPayloadRequest {
+  string peer_id = 1;
+  bytes payload = 2;
+  bytes signature = 3;
+}
+
+message VerifyPayloadResponse {
+  bool valid = 1;
+  string error = 2;
+}
+
+message PublishRepositoryAnnouncementRequest {
+  string rid = 1;
+  string refs_digest = 2;
+}
+
+message PublishRepositoryAnnouncementResponse {
+  bool published = 1;
+}
+
+message StreamRepositoryAnnouncementsRequest {}
+
+message RepositoryAnnouncementEvent {
+  uint32 version = 1;
+  string type = 2;
+  string rid = 3;
+  string sender_peer_id = 4;
+  string refs_digest = 5;
+  int64 timestamp = 6;
+  bytes nonce = 7;
+  bytes signature = 8;
+}
+
+message FetchGitPackRequest {
+  string target_peer_id = 1;
+  string rid = 2;
+  repeated string want_refs = 3;
+  repeated string have_oids = 4;
+}
+
+message FetchGitPackResponse {
+  bytes packfile = 1;
+  bytes sigref_json = 2;
+}
+
+message ServeGitPackRequest {
+  string requester_peer_id = 1;
+  string rid = 2;
+  repeated string want_refs = 3;
+  repeated string have_oids = 4;
+}
+
+message ServeGitPackResponse {
+  bytes packfile = 1;
+  bytes sigref_json = 2;
+}

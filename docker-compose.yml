@@ -1,0 +1,10 @@
+services:
+  p2p-node:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/p2p-node.Dockerfile
+    volumes:
+      - peerforge-node-data:/home/peerforge/.peerforge
+
+volumes:
+  peerforge-node-data:

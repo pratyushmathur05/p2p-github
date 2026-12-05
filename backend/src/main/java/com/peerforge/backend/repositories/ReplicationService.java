@@ -1,0 +1,200 @@
+package com.peerforge.backend.repositories;
+
+import com.peerforge.backend.common.InvalidRequestException;
+import com.peerforge.backend.common.ResourceNotFoundException;
+import com.peerforge.backend.git.GitPackService;
+import com.peerforge.backend.git.GitRefInfo;
+import com.peerforge.backend.git.GitStorageService;
+import com.peerforge.backend.p2p.P2PClient;
+import com.peerforge.backend.repositories.identity.RepositoryIdService;
+import com.peerforge.backend.repositories.identity.RepositoryIdentityDocument;
+import com.peerforge.backend.repositories.sigref.SigRefService;
+import com.peerforge.backend.repositories.sigref.SignedRefInventory;
+import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+public class ReplicationService {
+
+    public record AnnounceResult(
+            String rid,
+            String peerId,
+            String refsDigest,
+            int refCount
+    ) {
+    }
+
+    public record SyncResult(
+            String rid,
+            List<String> syncedPeers,
+            int refsUpdated
+    ) {
+    }
+
+    private final RepositoryIdService repositoryIdService;
+    private final GitStorageService gitStorageService;
+    private final GitPackService gitPackService;
+    private final SigRefService sigRefService;
+    private final RepositoryMetadataStore metadataStore;
+    private final RepositoryPeerStore peerStore;
+    private final P2PClient p2pClient;
+
+    public ReplicationService(
+            RepositoryIdService repositoryIdService,
+            GitStorageService gitStorageService,
+            GitPackService gitPackService,
+            SigRefService sigRefService,
+            RepositoryMetadataStore metadataStore,
+            RepositoryPeerStore peerStore,
+            P2PClient p2pClient
+    ) {
+        this.repositoryIdService = repositoryIdService;
+        this.gitStorageService = gitStorageService;
+        this.gitPackService = gitPackService;
+        this.sigRefService = sigRefService;
+        this.metadataStore = metadataStore;
+        this.peerStore = peerStore;
+        this.p2pClient = p2pClient;
+    }
+
+    public AnnounceResult announceRepository(String rid) {
+        repositoryIdService.validateRid(rid);
+        if (!metadataStore.existsById(rid) || !gitStorageService.repositoryExists(rid)) {
+            throw new ResourceNotFoundException("Repository not found: " + rid);
+        }
+
+        String localPeerId = p2pClient.getNodeInfo().peerId();
+        List<GitRefInfo> localRefs = gitStorageService.listRefs(rid, localPeerId);
+        if (localRefs.isEmpty()) {
+            throw new InvalidRequestException("No local refs in refs/namespaces/" + localPeerId + "/ to announce");
+        }
+
+        Map<String, String> refMap = new LinkedHashMap<>();
+        for (GitRefInfo ref : localRefs) {
+            refMap.put(ref.refName(), ref.objectId());
+        }
+
+        SignedRefInventory inv = sigRefService.createAndSign(rid, localPeerId, refMap, p2pClient::signPayload);
+        sigRefService.storeInRepo(rid, inv);
+        String refsDigest = sigRefService.computeRefsDigest(inv);
+        String sigRefJson = new String(sigRefService.serialize(inv), StandardCharsets.UTF_8);
+
+        upsertPeerRecord(rid, localPeerId, refsDigest, sigRefJson);
+        p2pClient.publishRepositoryAnnouncement(rid, refsDigest);
+
+        return new AnnounceResult(rid, localPeerId, refsDigest, refMap.size());
+    }
+
+    public SyncResult syncRepository(String rid, String targetPeerId) {
+        repositoryIdService.validateRid(rid);
+
+        List<String> targets;
+        if (targetPeerId != null && !targetPeerId.isBlank()) {
+            repositoryIdService.validatePeerId(targetPeerId.trim());
+            targets = List.of(targetPeerId.trim());
+        } else {
+            List<String> connected = p2pClient.getNodeInfo().connectedPeers();
+            if (connected.isEmpty()) {
+                throw new InvalidRequestException("No connected peers available for sync");
+            }
+            targets = connected;
+        }
+
+        List<String> syncedPeers = new ArrayList<>();
+        int totalRefsUpdated = 0;
+
+        for (String peerId : targets) {
+            int updated = syncFromPeer(rid, peerId);
+            syncedPeers.add(peerId);
+            totalRefsUpdated += updated;
+        }
+
+        return new SyncResult(rid, syncedPeers, totalRefsUpdated);
+    }
+
+    private int syncFromPeer(String rid, String remotePeerId) {
+        ensureLocalRepository(rid, remotePeerId);
+
+        List<String> haveOids = gitStorageService.listRefs(rid, remotePeerId)
+                .stream()
+                .map(GitRefInfo::objectId)
+                .distinct()
+                .toList();
+
+        P2PClient.FetchedPack fetched = p2pClient.fetchGitPack(remotePeerId, rid, List.of(), haveOids);
+        SignedRefInventory remoteInv = sigRefService.deserialize(fetched.sigrefJson());
+
+        Optional<SignedRefInventory> previousInv = sigRefService.loadFromRepo(rid, remotePeerId);
+        sigRefService.verify(remoteInv, rid, remotePeerId, previousInv);
+
+        if (fetched.packfile() != null && fetched.packfile().length > 0) {
+            gitPackService.importPack(rid, fetched.packfile());
+        }
+
+        gitPackService.verifyObjectsExist(rid, remoteInv.refs().values());
+
+        for (Map.Entry<String, String> entry : remoteInv.refs().entrySet()) {
+            gitStorageService.updateNamespacedRef(rid, remotePeerId, entry.getKey(), entry.getValue());
+        }
+
+        sigRefService.storeInRepo(rid, remoteInv);
+        String refsDigest = sigRefService.computeRefsDigest(remoteInv);
+        String sigRefJson = new String(sigRefService.serialize(remoteInv), StandardCharsets.UTF_8);
+        upsertPeerRecord(rid, remotePeerId, refsDigest, sigRefJson);
+
+        return remoteInv.refs().size();
+    }
+
+    private synchronized void ensureLocalRepository(String rid, String remotePeerId) {
+        if (!gitStorageService.repositoryExists(rid)) {
+            gitStorageService.initBareRepository(rid);
+        }
+        if (!metadataStore.existsById(rid)) {
+            OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            RepositoryIdentityDocument placeholder = new RepositoryIdentityDocument(
+                    RepositoryIdentityDocument.CURRENT_VERSION,
+                    remotePeerId,
+                    "replicated-" + rid.substring(0, 8),
+                    "0000000000000000"
+            );
+            String docJson = repositoryIdService.canonicalizeAsString(placeholder);
+            RepositoryEntity entity = new RepositoryEntity(
+                    rid,
+                    placeholder.name(),
+                    "Replicated from peer " + remotePeerId,
+                    remotePeerId,
+                    docJson,
+                    now,
+                    now
+            );
+            metadataStore.save(entity);
+        }
+    }
+
+    private void upsertPeerRecord(String rid, String peerId, String refsDigest, String sigRefJson) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        RepositoryPeerEntity record = peerStore.findByRidAndPeerId(rid, peerId)
+                .map(existing -> {
+                    existing.updateSync(refsDigest, sigRefJson, now);
+                    return existing;
+                })
+                .orElseGet(() -> new RepositoryPeerEntity(
+                        UUID.randomUUID(),
+                        rid,
+                        peerId,
+                        refsDigest,
+                        sigRefJson,
+                        now
+                ));
+        peerStore.save(record);
+    }
+}
