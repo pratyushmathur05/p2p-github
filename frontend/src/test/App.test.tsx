@@ -69,6 +69,10 @@ describe('PeerForge Frontend', () => {
 
     // Redirected to /login
     expect(await screen.findByText(/sign in to peerforge/i)).toBeInTheDocument();
+    const guideLink = screen.getByRole('link', {
+      name: /read \/ download peerforge guide \(pdf\)/i,
+    });
+    expect(guideLink).toHaveAttribute('href', '/peerforge-guide.pdf');
 
     // Navigate to /register and create account
     const user = userEvent.setup();
@@ -308,5 +312,214 @@ describe('PeerForge Frontend', () => {
     await user.type(screen.getByLabelText(/collaborator username/i), 'forbidden_user');
     await user.click(screen.getByRole('button', { name: /add collaborator/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Only owner may add');
+  });
+
+  it('supports Pull Requests list, cross-peer creation, diff viewer, merge strategy, conflict error, and comments', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'jwt-alice-123');
+    const PEER_B = '12D3KooWPeeRBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+
+    const prs = [
+      {
+        id: 'pr-1',
+        rid: RID,
+        prNumber: 1,
+        title: 'Existing Open PR',
+        description: 'Initial PR' as string | null,
+        authorUsername: 'alice',
+        sourceRef: 'refs/heads/feat',
+        sourcePeerId: null as string | null,
+        targetRef: 'refs/heads/main',
+        status: 'OPEN',
+        mergedBy: null as string | null,
+        mergedCommitOid: null as string | null,
+        createdAt: '2026-12-06T00:00:00Z',
+        updatedAt: '2026-12-06T00:00:00Z',
+        mergedAt: null as string | null,
+      },
+    ];
+    const comments: Array<{ id: string; authorUsername: string; body: string; createdAt: string }> = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+
+      if (url.endsWith('/api/v1/auth/me')) {
+        return jsonResponse({ username: 'alice', role: 'USER', createdAt: '2026-12-06T00:00:00Z' });
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}`)) {
+        return jsonResponse({
+          rid: RID,
+          name: 'demo-repo',
+          description: null,
+          creatorPeerId: PEER_A,
+          ownerUsername: 'alice',
+          allowForcePush: false,
+          identityDocumentJson: '{}',
+          createdAt: '2026-12-06T00:00:00Z',
+          updatedAt: '2026-12-06T00:00:00Z',
+        });
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/peers`)) {
+        return jsonResponse([
+          {
+            peerId: PEER_B,
+            refsDigest: 'abc',
+            lastSigrefTimestamp: 1,
+            lastSyncedAt: '2026-12-06T00:00:00Z',
+            hasLocalNamespace: true,
+          },
+        ]);
+      }
+      if (url.includes(`/api/v1/repositories/${RID}/refs`)) {
+        return jsonResponse([
+          { peerId: null, refName: 'refs/heads/main', objectId: '1'.repeat(40) },
+        ]);
+      }
+      if (url.includes(`/api/v1/repositories/${RID}/tree`)) {
+        return jsonResponse([]);
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/pulls`) && method === 'GET') {
+        return jsonResponse(prs);
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/pulls?status=MERGED`) && method === 'GET') {
+        return jsonResponse(prs.filter((p) => p.status === 'MERGED'));
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/pulls`) && method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          title: string;
+          description?: string;
+          sourceRef: string;
+          sourcePeerId?: string;
+          targetRef: string;
+        };
+        const created = {
+          id: 'pr-2',
+          rid: RID,
+          prNumber: 2,
+          title: body.title,
+          description: body.description ?? null,
+          authorUsername: 'alice',
+          sourceRef: `refs/heads/${body.sourceRef}`,
+          sourcePeerId: body.sourcePeerId ?? null,
+          targetRef: `refs/heads/${body.targetRef}`,
+          status: 'OPEN',
+          mergedBy: null,
+          mergedCommitOid: null,
+          createdAt: '2026-12-06T00:01:00Z',
+          updatedAt: '2026-12-06T00:01:00Z',
+          mergedAt: null,
+        };
+        prs.push(created);
+        return jsonResponse(created, 201);
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/pulls/2`) && method === 'GET') {
+        return jsonResponse(prs.find((p) => p.prNumber === 2));
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/pulls/2/diff`)) {
+        return jsonResponse({
+          prNumber: 2,
+          baseOid: 'a'.repeat(40),
+          sourceOid: 'b'.repeat(40),
+          targetOid: 'a'.repeat(40),
+          commits: [
+            {
+              oid: 'b'.repeat(40),
+              shortOid: 'bbbbbbb',
+              shortMessage: 'feat: peer B change',
+              fullMessage: 'feat: peer B change',
+              authorName: 'Peer B',
+              authorEmail: 'peerb@peerforge.local',
+              commitTime: '2026-12-06T00:00:00Z',
+              parentOids: ['a'.repeat(40)],
+            },
+          ],
+          files: [
+            {
+              oldPath: 'README.md',
+              newPath: 'README.md',
+              changeType: 'MODIFY',
+              additions: 1,
+              deletions: 0,
+              binary: false,
+              truncated: false,
+              patch: '@@ -1 +1,2 @@\n hello\n+world\n',
+            },
+          ],
+        });
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/pulls/2/comments`) && method === 'GET') {
+        return jsonResponse(comments);
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/pulls/2/comments`) && method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { body: string };
+        const entry = {
+          id: 'c-1',
+          authorUsername: 'alice',
+          body: body.body,
+          createdAt: '2026-12-06T00:02:00Z',
+        };
+        comments.push(entry);
+        return jsonResponse(entry, 201);
+      }
+      if (url.endsWith(`/api/v1/repositories/${RID}/pulls/2/merge`) && method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { strategy?: string };
+        if (body.strategy === 'FAST_FORWARD') {
+          return jsonResponse(
+            {
+              status: 409,
+              error: 'Conflict',
+              message: 'Target branch has diverged; fast-forward merge is not possible',
+            },
+            409
+          );
+        }
+        const target = prs.find((p) => p.prNumber === 2)!;
+        target.status = 'MERGED';
+        target.mergedBy = 'alice';
+        target.mergedCommitOid = 'c'.repeat(40);
+        return jsonResponse(target);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    renderApp([`/repos/${RID}`]);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('tab', { name: /pull requests/i }));
+    expect(await screen.findByRole('button', { name: 'Existing Open PR' })).toBeInTheDocument();
+
+    // Filter MERGED -> empty
+    await user.click(screen.getByRole('button', { name: 'MERGED' }));
+    expect(await screen.findByText(/no pull requests found/i)).toBeInTheDocument();
+
+    // Create cross-peer PR
+    await user.click(screen.getByRole('button', { name: /new pull request/i }));
+    await user.type(screen.getByLabelText(/^title$/i), 'Cross-Peer PR');
+    await user.type(screen.getByLabelText(/source ref/i), 'peer-b-feat');
+    await user.type(screen.getByLabelText(/source peer id/i), PEER_B);
+    await user.click(screen.getByRole('button', { name: /^create pull request$/i }));
+
+    // PR Detail View + Diff Viewer
+    expect(await screen.findByText('#2 Cross-Peer PR')).toBeInTheDocument();
+    expect(screen.getByText('feat: peer B change')).toBeInTheDocument();
+    expect(screen.getByText('README.md')).toBeInTheDocument();
+    expect(screen.getByText(/\+world/)).toBeInTheDocument();
+
+    // Add comment
+    await user.type(screen.getByLabelText(/add a comment/i), 'Looks good to squash');
+    await user.click(screen.getByRole('button', { name: /^comment$/i }));
+    expect(await screen.findByText('Looks good to squash')).toBeInTheDocument();
+
+    // Try FAST_FORWARD -> 409 Conflict
+    await user.selectOptions(screen.getByLabelText(/strategy/i), 'FAST_FORWARD');
+    await user.click(screen.getByRole('button', { name: /merge pull request/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Target branch has diverged; fast-forward merge is not possible'
+    );
+
+    // Switch to SQUASH -> MERGED
+    await user.selectOptions(screen.getByLabelText(/strategy/i), 'SQUASH');
+    await user.click(screen.getByRole('button', { name: /merge pull request/i }));
+    expect(await screen.findByText(/pull request #2 merged \(SQUASH\)/i)).toBeInTheDocument();
   });
 });

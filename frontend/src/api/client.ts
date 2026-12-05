@@ -5,9 +5,14 @@ import type {
   BlobContentInfo,
   CollaboratorResponse,
   CommitInfo,
+  CreatePullRequestRequest,
   CreateRepositoryRequest,
   GitRefInfo,
+  MergeStrategyType,
   P2PStatusResponse,
+  PullRequestCommentResponse,
+  PullRequestDiffResponse,
+  PullRequestResponse,
   RepositoryPeerInfo,
   RepositoryResponse,
   RepositorySettingsResponse,
@@ -246,6 +251,81 @@ export const apiClient = {
       {
         method: 'PATCH',
         body: JSON.stringify({ allowForcePush }),
+      }
+    );
+  },
+
+  listPullRequests(rid: string, status?: string): Promise<PullRequestResponse[]> {
+    return request<PullRequestResponse[]>(
+      `/api/v1/repositories/${encodeURIComponent(rid)}/pulls${buildQuery({ status })}`
+    );
+  },
+
+  createPullRequest(
+    rid: string,
+    body: CreatePullRequestRequest
+  ): Promise<PullRequestResponse> {
+    return request<PullRequestResponse>(
+      `/api/v1/repositories/${encodeURIComponent(rid)}/pulls`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
+    );
+  },
+
+  getPullRequest(rid: string, prNumber: number): Promise<PullRequestResponse> {
+    return request<PullRequestResponse>(
+      `/api/v1/repositories/${encodeURIComponent(rid)}/pulls/${prNumber}`
+    );
+  },
+
+  getPullRequestDiff(rid: string, prNumber: number): Promise<PullRequestDiffResponse> {
+    return request<PullRequestDiffResponse>(
+      `/api/v1/repositories/${encodeURIComponent(rid)}/pulls/${prNumber}/diff`
+    );
+  },
+
+  mergePullRequest(
+    rid: string,
+    prNumber: number,
+    strategy: MergeStrategyType = 'MERGE_COMMIT'
+  ): Promise<PullRequestResponse> {
+    return request<PullRequestResponse>(
+      `/api/v1/repositories/${encodeURIComponent(rid)}/pulls/${prNumber}/merge`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ strategy }),
+      }
+    );
+  },
+
+  closePullRequest(rid: string, prNumber: number): Promise<PullRequestResponse> {
+    return request<PullRequestResponse>(
+      `/api/v1/repositories/${encodeURIComponent(rid)}/pulls/${prNumber}/close`,
+      { method: 'POST' }
+    );
+  },
+
+  listPullRequestComments(
+    rid: string,
+    prNumber: number
+  ): Promise<PullRequestCommentResponse[]> {
+    return request<PullRequestCommentResponse[]>(
+      `/api/v1/repositories/${encodeURIComponent(rid)}/pulls/${prNumber}/comments`
+    );
+  },
+
+  addPullRequestComment(
+    rid: string,
+    prNumber: number,
+    body: string
+  ): Promise<PullRequestCommentResponse> {
+    return request<PullRequestCommentResponse>(
+      `/api/v1/repositories/${encodeURIComponent(rid)}/pulls/${prNumber}/comments`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ body }),
       }
     );
   },

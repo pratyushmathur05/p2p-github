@@ -109,3 +109,60 @@ export interface SyncResult {
   syncedPeers: string[];
   refsUpdated: number;
 }
+
+export type MergeStrategyType = 'MERGE_COMMIT' | 'FAST_FORWARD' | 'SQUASH';
+
+export type PullRequestStatus = 'OPEN' | 'MERGED' | 'CLOSED';
+
+export interface CreatePullRequestRequest {
+  title: string;
+  description?: string;
+  sourceRef: string;
+  sourcePeerId?: string;
+  targetRef: string;
+}
+
+export interface PullRequestResponse {
+  id: string;
+  rid: string;
+  prNumber: number;
+  title: string;
+  description: string | null;
+  authorUsername: string;
+  sourceRef: string;
+  sourcePeerId: string | null;
+  targetRef: string;
+  status: PullRequestStatus;
+  mergedBy: string | null;
+  mergedCommitOid: string | null;
+  createdAt: string;
+  updatedAt: string;
+  mergedAt: string | null;
+}
+
+export interface DiffFileEntry {
+  oldPath: string;
+  newPath: string;
+  changeType: string;
+  additions: number;
+  deletions: number;
+  binary: boolean;
+  truncated: boolean;
+  patch: string;
+}
+
+export interface PullRequestDiffResponse {
+  prNumber: number;
+  baseOid: string | null;
+  sourceOid: string;
+  targetOid: string;
+  commits: CommitInfo[];
+  files: DiffFileEntry[];
+}
+
+export interface PullRequestCommentResponse {
+  id: string;
+  authorUsername: string;
+  body: string;
+  createdAt: string;
+}

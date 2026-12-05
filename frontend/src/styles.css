@@ -275,3 +275,53 @@ button:disabled {
   margin: 6px 0 0 0;
   padding-left: 20px;
 }
+
+.badge-open {
+  background: #dafbe1;
+  border-color: #4ac26b;
+  color: #116329;
+}
+
+.badge-merged {
+  background: #fbefff;
+  border-color: #c297ff;
+  color: #8250df;
+}
+
+.badge-closed {
+  background: #ffebe9;
+  border-color: #ff8182;
+  color: #cf222e;
+}
+
+.diff-file {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.diff-file-header {
+  background: #f6f8fa;
+  border-bottom: 1px solid #d0d7de;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.diff-patch {
+  margin: 0;
+  padding: 10px 12px;
+  background: #ffffff;
+  overflow-x: auto;
+  font-size: 0.85rem;
+}
+
+.comment-card {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #f6f8fa;
+}

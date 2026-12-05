@@ -30,6 +30,9 @@ public class RepositoryEntity {
     @Column(name = "allow_force_push", nullable = false)
     private boolean allowForcePush;
 
+    @Column(name = "next_pr_number", nullable = false)
+    private int nextPrNumber = 1;
+
     @Column(name = "identity_document_json", columnDefinition = "TEXT", nullable = false, updatable = false)
     private String identityDocumentJson;
 
@@ -100,6 +103,14 @@ public class RepositoryEntity {
 
     public void setAllowForcePush(boolean allowForcePush) {
         this.allowForcePush = allowForcePush;
+    }
+
+    public int getNextPrNumber() {
+        return nextPrNumber;
+    }
+
+    public int allocateNextPrNumber() {
+        return nextPrNumber++;
     }
 
     public String getIdentityDocumentJson() {

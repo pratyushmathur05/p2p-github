@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { API_BASE_URL, apiClient } from '../api/client';
+import { PullRequestsTab } from '../components/PullRequestsTab';
 import type {
   BlobContentInfo,
   CollaboratorResponse,
@@ -11,7 +12,7 @@ import type {
   TreeEntryInfo,
 } from '../types/api';
 
-type DetailTab = 'code' | 'commits' | 'peers' | 'settings';
+type DetailTab = 'code' | 'commits' | 'pulls' | 'peers' | 'settings';
 
 const COMMITS_PAGE_SIZE = 20;
 
@@ -433,6 +434,15 @@ export function RepositoryDetailPage() {
         <button
           type="button"
           role="tab"
+          aria-selected={activeTab === 'pulls'}
+          className={activeTab === 'pulls' ? 'tab active' : 'tab'}
+          onClick={() => setActiveTab('pulls')}
+        >
+          Pull Requests
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeTab === 'peers'}
           className={activeTab === 'peers' ? 'tab active' : 'tab'}
           onClick={() => setActiveTab('peers')}
@@ -609,6 +619,10 @@ export function RepositoryDetailPage() {
             </button>
           </div>
         </section>
+      )}
+
+      {activeTab === 'pulls' && (
+        <PullRequestsTab rid={rid} peers={peers} refs={refs} />
       )}
 
       {activeTab === 'peers' && (

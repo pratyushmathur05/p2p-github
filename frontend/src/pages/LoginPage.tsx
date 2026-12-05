@@ -61,6 +61,11 @@ export function LoginPage() {
         <p className="muted">
           Need an account? <Link to="/register">Register</Link>
         </p>
+        <p className="muted small">
+          <a href="/peerforge-guide.pdf" target="_blank" rel="noopener noreferrer">
+            Read / Download PeerForge Guide (PDF)
+          </a>
+        </p>
       </div>
     </div>
   );
