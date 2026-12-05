@@ -38,3 +38,7 @@ Thumbs.db
 
 # Scratch / conversation exports
 current conversation.txt
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
