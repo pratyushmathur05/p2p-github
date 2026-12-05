@@ -95,7 +95,7 @@ func (g *GitStreamService) FetchGitPackStream(
 		defer cancel()
 	}
 
-	s, err := g.h.NewStream(streamCtx, target, GitStreamProtocolID)
+	s, err := g.h.NewStream(network.WithAllowLimitedConn(streamCtx, "peerforge-git-pack"), target, GitStreamProtocolID)
 	if err != nil {
 		return fmt.Errorf("open git stream to %s: %w", target, err)
 	}

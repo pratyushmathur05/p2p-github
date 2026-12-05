@@ -31,6 +31,10 @@ const (
 	DefaultGitStreamTimeout      = 30 * time.Second
 	DefaultGitStreamMaxSize      = 256 * 1024 * 1024 // 256 MiB
 	DefaultMaxConnectedPeers     = 50
+	DefaultEnableRelayService    = false
+	DefaultEnableAutoRelay       = true
+	DefaultEnableHolePunching    = true
+	DefaultReachability          = "auto"
 )
 
 var (
@@ -60,6 +64,11 @@ type Config struct {
 	GitStreamTimeout      time.Duration
 	GitStreamMaxSize      int
 	MaxConnectedPeers     int
+	EnableRelayService    bool
+	EnableAutoRelay       bool
+	EnableHolePunching    bool
+	RelayPeers            []string
+	Reachability          string
 }
 
 // Default returns a Config populated with safe local-first defaults.
@@ -82,6 +91,10 @@ func Default() Config {
 		GitStreamTimeout:      DefaultGitStreamTimeout,
 		GitStreamMaxSize:      DefaultGitStreamMaxSize,
 		MaxConnectedPeers:     DefaultMaxConnectedPeers,
+		EnableRelayService:    DefaultEnableRelayService,
+		EnableAutoRelay:       DefaultEnableAutoRelay,
+		EnableHolePunching:    DefaultEnableHolePunching,
+		Reachability:          DefaultReachability,
 	}
 }
 
@@ -186,6 +199,20 @@ func (c Config) Validate() error {
 	}
 	if c.MaxConnectedPeers < 1 {
 		return fmt.Errorf("%w: max connected peers must be at least 1", ErrInvalidConfig)
+	}
+	for i, rp := range c.RelayPeers {
+		if strings.TrimSpace(rp) == "" {
+			return fmt.Errorf("%w: relay peer at index %d is empty", ErrInvalidConfig, i)
+		}
+		info, err := peer.AddrInfoFromString(rp)
+		if err != nil || info.ID == "" {
+			return fmt.Errorf("%w: invalid relay peer multiaddr %q (must include /p2p/<peerID>)", ErrInvalidConfig, rp)
+		}
+	}
+	switch c.Reachability {
+	case "auto", "public", "private":
+	default:
+		return fmt.Errorf("%w: invalid reachability %q (expected auto, public, or private)", ErrInvalidConfig, c.Reachability)
 	}
 	return nil
 }

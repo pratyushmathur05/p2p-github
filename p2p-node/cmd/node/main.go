@@ -42,6 +42,11 @@ func main() {
 	streamTimeoutFlag := flag.Duration("stream-timeout", defaults.StreamTimeout, "ping/pong stream timeout")
 	maxGitPackSizeFlag := flag.Int("max-git-pack-size", defaults.GitStreamMaxSize, "maximum total Git packfile size in bytes")
 	maxPeersFlag := flag.Int("max-peers", defaults.MaxConnectedPeers, "maximum number of connected libp2p peers")
+	enableRelayServiceFlag := flag.Bool("enable-relay-service", defaults.EnableRelayService, "run a Circuit Relay v2 server for NATed peers")
+	enableAutoRelayFlag := flag.Bool("enable-auto-relay", defaults.EnableAutoRelay, "enable AutoRelay to obtain /p2p-circuit addresses when behind NAT")
+	enableHolePunchingFlag := flag.Bool("enable-hole-punching", defaults.EnableHolePunching, "enable DCUtR hole-punching for direct NAT traversal")
+	relayPeersFlag := flag.String("relay-peers", "", "comma-separated static relay multiaddresses (defaults to --bootstrap peers if empty)")
+	reachabilityFlag := flag.String("reachability", defaults.Reachability, "AutoNAT reachability mode: auto, public, or private")
 	flag.Parse()
 
 	cfg := defaults
@@ -62,6 +67,11 @@ func main() {
 	cfg.StreamTimeout = *streamTimeoutFlag
 	cfg.GitStreamMaxSize = *maxGitPackSizeFlag
 	cfg.MaxConnectedPeers = *maxPeersFlag
+	cfg.EnableRelayService = *enableRelayServiceFlag
+	cfg.EnableAutoRelay = *enableAutoRelayFlag
+	cfg.EnableHolePunching = *enableHolePunchingFlag
+	cfg.RelayPeers = config.ParseBootstrapPeers(*relayPeersFlag)
+	cfg.Reachability = *reachabilityFlag
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

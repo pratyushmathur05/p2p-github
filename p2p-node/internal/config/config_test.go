@@ -28,6 +28,18 @@ func TestDefaultConfigIsValid(t *testing.T) {
 	if cfg.MaxConnectedPeers != DefaultMaxConnectedPeers {
 		t.Fatalf("unexpected default MaxConnectedPeers: %d", cfg.MaxConnectedPeers)
 	}
+	if cfg.EnableRelayService != DefaultEnableRelayService {
+		t.Fatalf("unexpected default EnableRelayService: %v", cfg.EnableRelayService)
+	}
+	if cfg.EnableAutoRelay != DefaultEnableAutoRelay {
+		t.Fatalf("unexpected default EnableAutoRelay: %v", cfg.EnableAutoRelay)
+	}
+	if cfg.EnableHolePunching != DefaultEnableHolePunching {
+		t.Fatalf("unexpected default EnableHolePunching: %v", cfg.EnableHolePunching)
+	}
+	if cfg.Reachability != DefaultReachability {
+		t.Fatalf("unexpected default Reachability: %q", cfg.Reachability)
+	}
 }
 
 func TestConfigValidation(t *testing.T) {
@@ -99,6 +111,35 @@ func TestConfigValidation(t *testing.T) {
 		{
 			name:    "negative max connected peers",
 			mutate:  func(c *Config) { c.MaxConnectedPeers = -5 },
+			wantErr: true,
+		},
+		{
+			name: "valid reachability public and relay peers",
+			mutate: func(c *Config) {
+				c.Reachability = "public"
+				c.EnableRelayService = true
+				c.RelayPeers = []string{validTestBootstrapPeer}
+			},
+			wantErr: false,
+		},
+		{
+			name:    "valid reachability private",
+			mutate:  func(c *Config) { c.Reachability = "private"; c.EnableAutoRelay = true; c.EnableHolePunching = true },
+			wantErr: false,
+		},
+		{
+			name:    "invalid reachability",
+			mutate:  func(c *Config) { c.Reachability = "symmetric" },
+			wantErr: true,
+		},
+		{
+			name:    "invalid relay peer without p2p",
+			mutate:  func(c *Config) { c.RelayPeers = []string{"/ip4/127.0.0.1/tcp/4001"} },
+			wantErr: true,
+		},
+		{
+			name:    "empty string in relay peers",
+			mutate:  func(c *Config) { c.RelayPeers = []string{"  "} },
 			wantErr: true,
 		},
 		{

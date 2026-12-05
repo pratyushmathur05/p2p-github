@@ -116,7 +116,7 @@ func (p *PingService) Ping(ctx context.Context, target peer.ID) (*PingResult, er
 	}
 
 	start := time.Now()
-	s, err := p.h.NewStream(streamCtx, target, PingProtocolID)
+	s, err := p.h.NewStream(network.WithAllowLimitedConn(streamCtx, "peerforge-ping"), target, PingProtocolID)
 	if err != nil {
 		return nil, fmt.Errorf("open ping stream to %s: %w", target, err)
 	}
