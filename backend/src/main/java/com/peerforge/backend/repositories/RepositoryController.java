@@ -1,6 +1,11 @@
 package com.peerforge.backend.repositories;
 
 import com.peerforge.backend.git.GitRefInfo;
+import com.peerforge.backend.git.browse.BlobContentInfo;
+import com.peerforge.backend.git.browse.CommitInfo;
+import com.peerforge.backend.git.browse.GitBrowseService;
+import com.peerforge.backend.git.browse.RepositoryPeerInfo;
+import com.peerforge.backend.git.browse.TreeEntryInfo;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,13 +25,16 @@ public class RepositoryController {
 
     private final RepositoryService repositoryService;
     private final ReplicationService replicationService;
+    private final GitBrowseService gitBrowseService;
 
     public RepositoryController(
             RepositoryService repositoryService,
-            ReplicationService replicationService
+            ReplicationService replicationService,
+            GitBrowseService gitBrowseService
     ) {
         this.repositoryService = repositoryService;
         this.replicationService = replicationService;
+        this.gitBrowseService = gitBrowseService;
     }
 
     @PostMapping
@@ -64,5 +72,41 @@ public class RepositoryController {
             @RequestParam(required = false) String peerId
     ) {
         return replicationService.syncRepository(rid, peerId);
+    }
+
+    @GetMapping("/{rid}/commits")
+    public List<CommitInfo> listCommits(
+            @PathVariable String rid,
+            @RequestParam(required = false) String ref,
+            @RequestParam(required = false) String peerId,
+            @RequestParam(defaultValue = "20") int limit,
+            @RequestParam(defaultValue = "0") int offset
+    ) {
+        return gitBrowseService.listCommits(rid, ref, peerId, limit, offset);
+    }
+
+    @GetMapping("/{rid}/tree")
+    public List<TreeEntryInfo> listTree(
+            @PathVariable String rid,
+            @RequestParam(required = false) String ref,
+            @RequestParam(required = false) String peerId,
+            @RequestParam(defaultValue = "") String path
+    ) {
+        return gitBrowseService.listTree(rid, ref, peerId, path);
+    }
+
+    @GetMapping("/{rid}/blob")
+    public BlobContentInfo getBlob(
+            @PathVariable String rid,
+            @RequestParam(required = false) String ref,
+            @RequestParam(required = false) String peerId,
+            @RequestParam String path
+    ) {
+        return gitBrowseService.getBlob(rid, ref, peerId, path);
+    }
+
+    @GetMapping("/{rid}/peers")
+    public List<RepositoryPeerInfo> listPeers(@PathVariable String rid) {
+        return gitBrowseService.listPeers(rid);
     }
 }

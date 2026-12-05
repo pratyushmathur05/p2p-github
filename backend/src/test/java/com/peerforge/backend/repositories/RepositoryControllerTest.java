@@ -5,6 +5,7 @@ import com.peerforge.backend.common.InvalidRequestException;
 import com.peerforge.backend.common.ResourceConflictException;
 import com.peerforge.backend.common.ResourceNotFoundException;
 import com.peerforge.backend.git.GitRefInfo;
+import com.peerforge.backend.git.browse.GitBrowseService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -39,6 +40,9 @@ class RepositoryControllerTest {
 
     @MockitoBean
     private ReplicationService replicationService;
+
+    @MockitoBean
+    private GitBrowseService gitBrowseService;
 
     @Test
     void createRepositoryReturns201() throws Exception {

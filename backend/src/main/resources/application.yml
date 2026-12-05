@@ -18,6 +18,8 @@ peerforge:
   git:
     auto-announce-on-push: ${PEERFORGE_AUTO_ANNOUNCE_ON_PUSH:true}
     default-local-peer-id: ${PEERFORGE_DEFAULT_LOCAL_PEER_ID:}
+  cors:
+    allowed-origins: ${PEERFORGE_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
   p2p:
     enabled: ${PEERFORGE_P2P_ENABLED:false}
     node-grpc-addr: ${PEERFORGE_NODE_GRPC_ADDR:127.0.0.1:9090}
