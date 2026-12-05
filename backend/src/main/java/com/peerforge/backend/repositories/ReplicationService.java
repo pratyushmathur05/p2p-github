@@ -10,6 +10,12 @@ import com.peerforge.backend.repositories.identity.RepositoryIdService;
 import com.peerforge.backend.repositories.identity.RepositoryIdentityDocument;
 import com.peerforge.backend.repositories.sigref.SigRefService;
 import com.peerforge.backend.repositories.sigref.SignedRefInventory;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.Ref;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedInputStream;
@@ -18,6 +24,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -148,6 +155,7 @@ public class ReplicationService {
             }
 
             gitPackService.verifyObjectsExist(rid, remoteInv.refs().values());
+            verifyFastForwardBranches(rid, remotePeerId, remoteInv.refs());
 
             for (Map.Entry<String, String> entry : remoteInv.refs().entrySet()) {
                 gitStorageService.updateNamespacedRef(rid, remotePeerId, entry.getKey(), entry.getValue());
@@ -206,5 +214,46 @@ public class ReplicationService {
                         now
                 ));
         peerStore.save(record);
+    }
+
+    private void verifyFastForwardBranches(String rid, String remotePeerId, Map<String, String> incomingRefs)
+            throws IOException {
+        boolean allowForcePush = metadataStore.findById(rid)
+                .map(RepositoryEntity::isAllowForcePush)
+                .orElse(false);
+        if (allowForcePush) {
+            return;
+        }
+
+        Path repoPath = gitStorageService.resolveSafeRepoPath(rid);
+        try (Repository repo = new FileRepositoryBuilder()
+                .setGitDir(repoPath.toFile())
+                .setBare()
+                .setMustExist(true)
+                .build();
+             RevWalk rw = new RevWalk(repo)) {
+            for (Map.Entry<String, String> entry : incomingRefs.entrySet()) {
+                String refName = entry.getKey();
+                if (!refName.startsWith("refs/heads/")) {
+                    continue;
+                }
+                String namespacedRef = "refs/namespaces/" + remotePeerId + "/" + refName;
+                Ref existing = repo.exactRef(namespacedRef);
+                if (existing == null || existing.getObjectId() == null) {
+                    continue;
+                }
+                ObjectId oldId = existing.getObjectId();
+                ObjectId newId = ObjectId.fromString(entry.getValue());
+                if (oldId.equals(newId)) {
+                    continue;
+                }
+                RevCommit oldCommit = rw.parseCommit(oldId);
+                RevCommit newCommit = rw.parseCommit(newId);
+                if (!rw.isMergedInto(oldCommit, newCommit)) {
+                    throw new InvalidRequestException(
+                            "Rejected non-fast-forward update for " + refName + " from peer " + remotePeerId);
+                }
+            }
+        }
     }
 }

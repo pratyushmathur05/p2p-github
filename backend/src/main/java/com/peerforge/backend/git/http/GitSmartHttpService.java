@@ -87,7 +87,7 @@ public class GitSmartHttpService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Unsupported Git service: " + service);
         }
         if (SERVICE_RECEIVE_PACK.equals(service)) {
-            repositoryService.assertOwnerOrAdmin(rid, SecurityContextHolder.getContext().getAuthentication());
+            repositoryService.assertCanPushOrSync(rid, SecurityContextHolder.getContext().getAuthentication());
         }
         if (peerId != null && !peerId.isBlank()) {
             repositoryIdService.validatePeerId(peerId);
@@ -150,7 +150,8 @@ public class GitSmartHttpService {
             HttpServletResponse response
     ) throws IOException {
         Path repoPath = validateAndResolveRepo(rid);
-        repositoryService.assertOwnerOrAdmin(rid, SecurityContextHolder.getContext().getAuthentication());
+        repositoryService.assertCanPushOrSync(rid, SecurityContextHolder.getContext().getAuthentication());
+        boolean allowForcePush = repositoryService.isAllowForcePush(rid);
 
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType("application/x-" + SERVICE_RECEIVE_PACK + "-result");
@@ -161,6 +162,8 @@ public class GitSmartHttpService {
              OutputStream out = openResponseStream(request, response)) {
             ReceivePack rp = new ReceivePack(repo);
             rp.setBiDirectionalPipe(false);
+            rp.setAllowNonFastForwards(allowForcePush);
+            rp.setAllowDeletes(allowForcePush);
             rp.setRefFilter(standardHeadsAndTagsFilter());
             rp.setPostReceiveHook((receivePack, commands) -> handlePostReceive(rid, commands));
             rp.receive(in, out, null);

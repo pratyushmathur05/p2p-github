@@ -27,6 +27,9 @@ public class RepositoryEntity {
     @Column(name = "owner_username", length = 64)
     private String ownerUsername;
 
+    @Column(name = "allow_force_push", nullable = false)
+    private boolean allowForcePush;
+
     @Column(name = "identity_document_json", columnDefinition = "TEXT", nullable = false, updatable = false)
     private String identityDocumentJson;
 
@@ -89,6 +92,14 @@ public class RepositoryEntity {
 
     public String getOwnerUsername() {
         return ownerUsername;
+    }
+
+    public boolean isAllowForcePush() {
+        return allowForcePush;
+    }
+
+    public void setAllowForcePush(boolean allowForcePush) {
+        this.allowForcePush = allowForcePush;
     }
 
     public String getIdentityDocumentJson() {

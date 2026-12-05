@@ -8,6 +8,7 @@ public record RepositoryResponse(
         String description,
         String creatorPeerId,
         String ownerUsername,
+        boolean allowForcePush,
         String identityDocumentJson,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
@@ -21,7 +22,7 @@ public record RepositoryResponse(
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt
     ) {
-        this(rid, name, description, creatorPeerId, null, identityDocumentJson, createdAt, updatedAt);
+        this(rid, name, description, creatorPeerId, null, false, identityDocumentJson, createdAt, updatedAt);
     }
 
     public static RepositoryResponse fromEntity(RepositoryEntity entity) {
@@ -31,6 +32,7 @@ public record RepositoryResponse(
                 entity.getDescription(),
                 entity.getCreatorPeerId(),
                 entity.getOwnerUsername(),
+                entity.isAllowForcePush(),
                 entity.getIdentityDocumentJson(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()

@@ -208,6 +208,29 @@ class ReplicationServiceTest {
                 ridService, storageB, packB, sigRefB, metaStoreB, peerStoreB, tamperedClient);
         assertThatThrownBy(() -> repTampered.syncRepository(RID, peerA))
                 .isInstanceOf(InvalidRequestException.class);
+
+        // Non-fast-forward branch rewrite must be rejected when allowForcePush=false, keeping existing ref intact.
+        String divergentCommitHex;
+        try (Repository repo = new FileRepositoryBuilder().setGitDir(repoPathA.toFile()).setBare().setMustExist(true).build();
+             ObjectInserter inserter = repo.newObjectInserter()) {
+            ObjectId treeId = inserter.insert(Constants.OBJ_TREE, new byte[0]);
+            CommitBuilder cb = new CommitBuilder();
+            cb.setTreeId(treeId);
+            PersonIdent author = new PersonIdent("Alice", "alice@peerforge.local");
+            cb.setAuthor(author);
+            cb.setCommitter(author);
+            cb.setMessage("divergent non-ff commit\n");
+            divergentCommitHex = inserter.insert(cb).getName();
+            inserter.flush();
+        }
+        storageA.updateNamespacedRef(RID, peerA, "refs/heads/main", divergentCommitHex);
+        repA.announceRepository(RID);
+
+        assertThatThrownBy(() -> repB.syncRepository(RID, peerA))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("non-fast-forward");
+        assertThat(storageB.listRefs(RID, peerA))
+                .containsExactly(new GitRefInfo(peerA, "refs/heads/main", commitHex));
     }
 
     private static String toPeerId(EdECPublicKey pub) {

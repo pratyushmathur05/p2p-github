@@ -9,7 +9,9 @@ import com.peerforge.backend.git.browse.TreeEntryInfo;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -71,7 +73,7 @@ public class RepositoryController {
             @PathVariable String rid,
             Authentication authentication
     ) {
-        repositoryService.assertOwnerOrAdmin(rid, authentication);
+        repositoryService.assertCanPushOrSync(rid, authentication);
         return replicationService.announceRepository(rid);
     }
 
@@ -81,8 +83,42 @@ public class RepositoryController {
             @RequestParam(required = false) String peerId,
             Authentication authentication
     ) {
-        repositoryService.assertOwnerOrAdmin(rid, authentication);
+        repositoryService.assertCanPushOrSync(rid, authentication);
         return replicationService.syncRepository(rid, peerId);
+    }
+
+    @GetMapping("/{rid}/collaborators")
+    public List<RepositoryPolicyDtos.CollaboratorResponse> listCollaborators(@PathVariable String rid) {
+        return repositoryService.listCollaborators(rid);
+    }
+
+    @PostMapping("/{rid}/collaborators")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RepositoryPolicyDtos.CollaboratorResponse addCollaborator(
+            @PathVariable String rid,
+            @Valid @RequestBody RepositoryPolicyDtos.AddCollaboratorRequest request,
+            Authentication authentication
+    ) {
+        return repositoryService.addCollaborator(rid, request.username(), authentication);
+    }
+
+    @DeleteMapping("/{rid}/collaborators/{username}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeCollaborator(
+            @PathVariable String rid,
+            @PathVariable String username,
+            Authentication authentication
+    ) {
+        repositoryService.removeCollaborator(rid, username, authentication);
+    }
+
+    @PatchMapping("/{rid}/settings")
+    public RepositoryPolicyDtos.RepositorySettingsResponse updateSettings(
+            @PathVariable String rid,
+            @Valid @RequestBody RepositoryPolicyDtos.RepositorySettingsRequest request,
+            Authentication authentication
+    ) {
+        return repositoryService.updateSettings(rid, request.allowForcePush(), authentication);
     }
 
     @GetMapping("/{rid}/commits")
