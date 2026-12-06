@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:file:${peerforge.desktop.data-dir:${user.home}/.peerforge/data}/peerforge;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  flyway:
+    enabled: true
+
+peerforge:
+  desktop:
+    ui-enabled: true
+    ui-dir: ${PEERFORGE_DESKTOP_UI_DIR:../frontend/dist}

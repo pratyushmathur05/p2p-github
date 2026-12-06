@@ -1,0 +1,56 @@
+{
+  "name": "peerforge-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PeerForge Electron Desktop App & Process Manager",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && electron .",
+    "test": "vitest run --coverage",
+    "prepare:resources": "node scripts/prepare-resources.mjs",
+    "package:win": "npm run build && electron-builder --win portable"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@vitest/coverage-v8": "^2.1.8",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "build": {
+    "appId": "com.peerforge.desktop",
+    "productName": "PeerForge",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "src/renderer/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources-stage/p2p-node.exe",
+        "to": "p2p-node.exe"
+      },
+      {
+        "from": "resources-stage/peerforge-backend.jar",
+        "to": "peerforge-backend.jar"
+      },
+      {
+        "from": "resources-stage/frontend-dist",
+        "to": "frontend-dist"
+      },
+      {
+        "from": "resources-stage/jre",
+        "to": "jre"
+      }
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    }
+  }
+}

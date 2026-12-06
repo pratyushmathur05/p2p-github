@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PeerForge Desktop</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="control-bar">
+      <div class="bar-left">
+        <strong class="brand">PeerForge Desktop</strong>
+        <span id="status-badge" class="badge badge-stopped">STOPPED</span>
+        <span id="error-banner" class="error-inline hidden"></span>
+      </div>
+      <div class="bar-actions">
+        <button id="toggle-node-btn" type="button">Start Node</button>
+        <button id="toggle-settings-btn" type="button" class="btn-secondary">Settings</button>
+        <button id="toggle-logs-btn" type="button" class="btn-secondary">Logs</button>
+      </div>
+    </header>
+
+    <section id="settings-panel" class="drawer hidden">
+      <form id="settings-form" class="settings-grid">
+        <label class="field wide">
+          <span>Bootstrap Multiaddr (optional)</span>
+          <input id="cfg-bootstrap" type="text" placeholder="/ip4/1.2.3.4/tcp/4001/p2p/12D3KooW..." />
+        </label>
+        <label class="field">
+          <span>Listen Port</span>
+          <input id="cfg-listen-port" type="number" min="1" max="65535" />
+        </label>
+        <label class="field">
+          <span>DHT Mode</span>
+          <select id="cfg-dht-mode">
+            <option value="auto">auto</option>
+            <option value="client">client</option>
+            <option value="server">server</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Reachability</span>
+          <select id="cfg-reachability">
+            <option value="auto">auto</option>
+            <option value="public">public</option>
+            <option value="private">private</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Backend Port</span>
+          <input id="cfg-backend-port" type="number" min="1" max="65535" />
+        </label>
+        <label class="field">
+          <span>gRPC Port</span>
+          <input id="cfg-grpc-port" type="number" min="1" max="65535" />
+        </label>
+        <label class="field">
+          <span>Git Backend Port</span>
+          <input id="cfg-git-backend-port" type="number" min="1" max="65535" />
+        </label>
+        <label class="field wide">
+          <span>Data Directory</span>
+          <input id="cfg-data-dir" type="text" />
+        </label>
+        <label class="checkbox-field">
+          <input id="cfg-auto-relay" type="checkbox" />
+          <span>Enable AutoRelay</span>
+        </label>
+        <label class="checkbox-field">
+          <input id="cfg-hole-punching" type="checkbox" />
+          <span>Enable Hole-Punching (DCUtR)</span>
+        </label>
+        <div class="settings-footer wide">
+          <button type="submit">Save Settings</button>
+          <span id="settings-feedback" class="muted"></span>
+        </div>
+      </form>
+    </section>
+
+    <section id="logs-drawer" class="drawer logs-drawer hidden">
+      <div class="logs-header">
+        <strong>Runtime Logs</strong>
+        <button id="close-logs-btn" type="button" class="btn-secondary">Close</button>
+      </div>
+      <pre id="logs-output" class="logs-output"></pre>
+    </section>
+
+    <main id="content-area" class="content-area">
+      <div id="welcome-card" class="welcome-card">
+        <h1>Welcome to PeerForge</h1>
+        <p>
+          PeerForge runs a local-first Git server (embedded H2 database) paired with a Go libp2p
+          peer-to-peer node — no Docker or PostgreSQL installation required.
+        </p>
+        <ol>
+          <li>Optional: open <strong>Settings</strong> to configure a bootstrap peer or NAT/DHT mode.</li>
+          <li>Click <strong>Start Node</strong> in the top bar to launch <code>p2p-node</code> and the PeerForge backend.</li>
+          <li>Once running, the PeerForge web UI loads directly below.</li>
+        </ol>
+      </div>
+      <iframe id="app-frame" class="app-frame hidden" title="PeerForge Web UI"></iframe>
+    </main>
+
+    <script src="./renderer.js"></script>
+  </body>
+</html>

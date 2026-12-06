@@ -29,3 +29,6 @@ peerforge:
     node-grpc-addr: ${PEERFORGE_NODE_GRPC_ADDR:127.0.0.1:9090}
     git-backend-addr: ${PEERFORGE_GIT_BACKEND_ADDR:127.0.0.1:9091}
     max-pack-message-bytes: ${PEERFORGE_MAX_PACK_BYTES:16777216}
+  desktop:
+    ui-enabled: ${PEERFORGE_DESKTOP_UI_ENABLED:false}
+    ui-dir: ${PEERFORGE_DESKTOP_UI_DIR:../frontend/dist}

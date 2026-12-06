@@ -2,7 +2,9 @@ package com.peerforge.backend.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.peerforge.backend.common.GlobalExceptionHandler;
+import com.peerforge.backend.config.DesktopProperties;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -26,6 +28,7 @@ import java.time.ZoneOffset;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@EnableConfigurationProperties(DesktopProperties.class)
 public class SecurityConfig {
 
     @Bean
@@ -39,7 +42,8 @@ public class SecurityConfig {
             JwtService jwtService,
             UserStore userStore,
             PasswordEncoder passwordEncoder,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            DesktopProperties desktopProperties
     ) throws Exception {
         JwtAuthenticationFilter jwtAuthenticationFilter = new JwtAuthenticationFilter(jwtService);
         GitBasicAuthFilter gitBasicAuthFilter = new GitBasicAuthFilter(userStore, passwordEncoder, jwtService);
@@ -54,13 +58,30 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, accessDeniedException) ->
                                 writeJsonError(response, objectMapper, HttpStatus.FORBIDDEN, "Access denied"))
                 )
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
-                        .requestMatchers("/git/**").permitAll()
-                        .requestMatchers("/api/v1/**").authenticated()
-                        .anyRequest().authenticated()
-                )
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll();
+                    auth.requestMatchers("/git/**").permitAll();
+                    if (desktopProperties.isUiEnabled()) {
+                        auth.requestMatchers(
+                                HttpMethod.GET,
+                                "/",
+                                "/index.html",
+                                "/login",
+                                "/register",
+                                "/p2p",
+                                "/repos",
+                                "/repos/**",
+                                "/assets/**",
+                                "/peerforge-guide.pdf",
+                                "/favicon.ico",
+                                "/robots.txt",
+                                "/manifest.webmanifest"
+                        ).permitAll();
+                    }
+                    auth.requestMatchers("/api/v1/**").authenticated();
+                    auth.anyRequest().authenticated();
+                })
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(gitBasicAuthFilter, JwtAuthenticationFilter.class)
                 .build();
