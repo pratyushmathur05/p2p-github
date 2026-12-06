@@ -24,7 +24,13 @@ import type {
 export const TOKEN_STORAGE_KEY = 'peerforge_token';
 
 export const API_BASE_URL: string = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+  import.meta.env.VITE_API_BASE_URL ||
+  (typeof window !== 'undefined' &&
+  import.meta.env.MODE !== 'test' &&
+  window.location?.origin?.startsWith('http') &&
+  window.location.port !== '5173'
+    ? window.location.origin
+    : 'http://localhost:8080')
 ).replace(/\/+$/, '');
 
 export class ApiClientError extends Error {

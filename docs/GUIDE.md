@@ -172,6 +172,23 @@ When multiple users share the same PeerForge backend instance:
 
 ---
 
+### 7. Using the PeerForge Desktop App
+
+1. **Launch:** Open `PeerForge 0.1.0.exe` (or `desktop/release/win-unpacked/PeerForge.exe`). The window opens in `STOPPED` state showing the **Welcome to PeerForge** card.
+2. **Configure Settings (optional):** Click **Settings** in the top bar to adjust:
+   - **Bootstrap Multiaddr** (to join a remote relay/seed peer)
+   - **Listen Port**, **DHT Mode** (`auto` / `client` / `server`), **Reachability** (`auto` / `public` / `private`), **Enable AutoRelay**, and **Enable Hole-Punching (DCUtR)**
+   - **Backend Port**, **gRPC Port**, **Git Backend Port**, and **Data Directory**
+3. **Start & Stop Node:** Click **Start Node** to launch the bundled `p2p-node` and Spring Boot backend (`desktop` profile). Once `RUNNING`, the PeerForge web UI loads directly inside the window. Click **Stop Node** (or close the window) to cleanly shut down both processes with zero orphan processes.
+4. **View Logs:** Click **Logs** in the top bar to inspect live `[p2p-node]`, `[backend]`, and `[desktop]` runtime output (bounded to the latest 500 lines).
+5. **Data Storage:** By default, data is stored under `~/.peerforge`:
+   - `~/.peerforge/node.key` — Ed25519 peer identity key
+   - `~/.peerforge/data/peerforge.mv.db` — File-backed H2 database (PostgreSQL compatibility mode)
+   - `~/.peerforge/repositories/` — Bare Git repositories (`<RID>.git`)
+   - Electron user data directory — `desktop-config.json` (saved Desktop App settings)
+
+---
+
 ## Part B — Complete Reference
 
 ### 1. `p2p-node` CLI Flags & Defaults
@@ -302,3 +319,33 @@ All `/api/v1/**` endpoints require `Authorization: Bearer <jwt>` **except** `POS
 | `/` | Protected | Repositories Dashboard (search filter + Create Repository form with `creatorPeerId` auto-fill) |
 | `/p2p` | Protected | P2P Network Status (`peerId`, `listenAddrs`, `connectedPeers`, Refresh) |
 | `/repos/:rid` | Protected | Repository Detail page with header controls (Peer selector, Ref selector, Clone URL copy, Announce, Sync) and 5 tabs: **Code**, **Commits**, **Pull Requests**, **Peers**, **Collaborators & Settings** |
+
+---
+
+### 6. Desktop App Configuration & Packaging Reference
+
+#### `desktop-config.json` Fields & Defaults
+Managed by `desktop/src/main/configStore.ts`:
+
+| Field | Default | Description |
+| :--- | :--- | :--- |
+| `bootstrapMultiaddr` | `""` | Optional bootstrap peer multiaddress passed via `--bootstrap` |
+| `listenPort` | `4001` | libp2p TCP listen port (`/ip4/0.0.0.0/tcp/<listenPort>`) |
+| `dhtMode` | `auto` | Kademlia DHT mode (`auto`, `client`, or `server`) |
+| `enableAutoRelay` | `true` | Enable AutoRelay (`/p2p-circuit`) |
+| `enableHolePunching` | `true` | Enable DCUtR NAT hole-punching |
+| `reachability` | `auto` | AutoNAT reachability (`auto`, `public`, or `private`) |
+| `backendPort` | `8080` | Spring Boot HTTP port (`--server.port`) |
+| `grpcPort` | `9090` | Loopback `P2PNodeService` gRPC port |
+| `gitBackendPort` | `9091` | Loopback `GitTransferBackend` gRPC port |
+| `dataDir` | `~/.peerforge` | Root directory for `node.key`, `data/`, and `repositories/` |
+
+#### `application-desktop.yml` Properties
+Used when `backend` runs with `--spring.profiles.active=desktop`:
+- `spring.datasource.url`: `jdbc:h2:file:${peerforge.desktop.data-dir:${user.home}/.peerforge/data}/peerforge;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH`
+- `peerforge.desktop.ui-enabled`: `true` (enables static UI serving, SPA fallback, and `<iframe>` embedding for the Desktop App; `false` in default profile)
+- `peerforge.desktop.ui-dir`: `${PEERFORGE_DESKTOP_UI_DIR:../frontend/dist}`
+
+#### Desktop Packaging Scripts (`desktop/package.json`)
+- `npm run prepare:resources` (`desktop/scripts/prepare-resources.mjs`): Builds `p2p-node.exe` (`go build`), `peerforge-backend.jar` (`mvn -DskipTests package`), `frontend-dist/` (`npm run build`), and a stripped JDK 17 `jlink` runtime (`resources-stage/jre`) into `desktop/resources-stage/`.
+- `npm run package:win`: Compiles TypeScript (`tsc`) and runs `electron-builder --win portable` to produce `desktop/release/PeerForge 0.1.0.exe`.

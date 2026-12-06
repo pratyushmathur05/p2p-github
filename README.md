@@ -42,6 +42,7 @@ PeerForge is a hybrid, local-first, decentralized Git hosting and collaboration 
 - **`backend/`** (Java 17 / Spring Boot 3.4 / PostgreSQL / Flyway / JGit): JWT authentication + Git Basic auth, RFC 8785 deterministic Repository IDs (RIDs), Ed25519-signed reference inventories (`sigrefs`), bare Git storage (`<repositories-dir>/<RID>.git`), peer namespaces (`refs/namespaces/<peerId>/...`), Git Smart-HTTP (`/git/{rid}.git`), code browsing, Pull Requests (diff + merge strategies + comments), and collaborator/policy management.
 - **`cli/`** (Java 17 / Picocli): Command-line client (`peerforge-cli.jar`) for registration/login, P2P node status, and repository/replication management.
 - **`frontend/`** (React 18 / TypeScript / Vite): Web UI for auth, P2P network status, repository creation/browsing, commits, Pull Requests (unified diffs, comments, `MERGE_COMMIT` / `FAST_FORWARD` / `SQUASH` merges), peers, and collaborators/settings.
+- **`desktop/`** (Electron 33 / TypeScript): Zero-install Desktop App & process manager bundling `p2p-node.exe`, a minimal `jlink` JDK 17 JRE (`jre/`), `peerforge-backend.jar` (`desktop` profile with file-backed H2), and `frontend-dist/` into a standalone portable Windows executable (`PeerForge 0.1.0.exe`).
 
 ---
 
@@ -52,7 +53,7 @@ PeerForge is a hybrid, local-first, decentralized Git hosting and collaboration 
 - **Chunked P2P Packfile Replication:** Streams `sigref_json` and bounded Git packfile chunks over `/peerforge/git/1.0.0` and loopback gRPC (supporting repositories well above 16 MiB; default `max-git-pack-size` is 256 MiB).
 - **Git Smart-HTTP & Access Policies:** Native `git clone` and `git push` at `/git/{rid}.git` (and `/git/peers/{peerId}/{rid}.git` for replicated peer namespaces) with fast-forward protection (`allowForcePush` toggle) and owner/collaborator/admin authorization.
 - **Pull Requests & Bare-Repo Merge Engine:** Create local or cross-peer PRs (`sourcePeerId`), inspect commits ahead and unified diffs, post comments, and merge directly on bare repositories using `MERGE_COMMIT`, `FAST_FORWARD`, or `SQUASH`.
-- **Web UI, CLI & Auth:** Stateless JWT authentication for REST APIs (`/api/v1/**`), HTTP Basic Auth (password or JWT) for `git push`, Picocli CLI, and React + TypeScript web application.
+- **Web UI, CLI, Desktop App & Auth:** Stateless JWT authentication for REST APIs (`/api/v1/**`), HTTP Basic Auth (password or JWT) for `git push`, Picocli CLI, React + TypeScript web application, and a zero-install Electron Desktop App (`desktop/`) using an embedded H2 database (`desktop` Spring profile) with zero Docker/PostgreSQL/Java prerequisites.
 
 ---
 
@@ -67,7 +68,26 @@ PeerForge is a hybrid, local-first, decentralized Git hosting and collaboration 
 
 ---
 
-## Quickstart (Local Single Node)
+## Desktop App Quickstart (Zero-Install)
+
+Run the packaged standalone Windows executable (`desktop/release/PeerForge 0.1.0.exe`) with **zero external PostgreSQL, Docker, Java, or Go prerequisites**:
+
+1. Launch `PeerForge 0.1.0.exe` (or `desktop/release/win-unpacked/PeerForge.exe`).
+2. Optional: open **Settings** to set a Bootstrap Multiaddr, NAT/Relay/DHT options, ports, or `dataDir` (defaults to `~/.peerforge`).
+3. Click **Start Node** — PeerForge starts the bundled `p2p-node` and Spring Boot backend (`desktop` profile with file-backed H2) and embeds the web UI directly inside the window.
+
+To build and package the Desktop App from source:
+```bash
+cd desktop
+npm install
+npm run prepare:resources
+npm run package:win
+```
+This produces `desktop/release/PeerForge 0.1.0.exe`.
+
+---
+
+## Quickstart (Local Single Node — Dev Mode)
 
 1. **Start PostgreSQL:**
    ```bash
@@ -129,6 +149,9 @@ cd cli && mvn test
 
 # React frontend (Vitest + TypeScript/Vite build)
 cd frontend && npm test && npm run build
+
+# Electron desktop (Vitest + coverage + TypeScript build)
+cd desktop && npm test && npm run build
 ```
 
 *(On memory-constrained Windows hosts, run suites sequentially with `mvn test -DargLine=-Xmx512m` in `backend/`, `mvn test -DargLine=-Xmx256m` in `cli/`, and `go test -p 1 -count=1 ./...` in `p2p-node/`.)*
